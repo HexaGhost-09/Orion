@@ -126,7 +126,7 @@ fn recovers_gracefully_from_invalid_html_and_unsupported_css() {
                     @media screen { p { color: red; } }
                     #box {
                         unknown-property: 42px;
-                        width: 100px;
+                        width: 160px;
                         height: 40px;
                         background-color: #00aa55;
                     }
