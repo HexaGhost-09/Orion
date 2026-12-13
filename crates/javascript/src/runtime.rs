@@ -420,42 +420,66 @@ impl JsRuntime {
 
     /// Advances the scheduler clock without sleeping; intended for deterministic tests.
     pub fn advance_time(&mut self, elapsed: Duration) {
-        if self.running { with_host_state(self.runtime_id, |host| host.advance_timer_clock(elapsed)); }
+        if self.running {
+            with_host_state(self.runtime_id, |host| host.advance_timer_clock(elapsed));
+        }
     }
 
     /// Executes eligible timers without blocking the calling/rendering thread.
     pub fn poll_event_loop(&mut self) -> Result<EventLoopReport> {
         if !self.running {
-            return Err(OrionError::new(ErrorKind::Lifecycle, "ORION_JS_NOT_RUNNING", "cannot poll event loop after JavaScript runtime shutdown"));
+            return Err(OrionError::new(
+                ErrorKind::Lifecycle,
+                "ORION_JS_NOT_RUNNING",
+                "cannot poll event loop after JavaScript runtime shutdown",
+            ));
         }
         let mut report = EventLoopReport::default();
         while report.tasks_executed + report.tasks_failed < MAX_TASKS_PER_POLL {
-            let ready = with_host_state(self.runtime_id, |host| host.take_ready_timers(1)).unwrap_or_default();
-            let Some(id) = ready.first().copied() else { break };
-            let callback = with_host_state(self.runtime_id, |host| host.timer_callback(id)).flatten();
+            let ready = with_host_state(self.runtime_id, |host| host.take_ready_timers(1))
+                .unwrap_or_default();
+            let Some(id) = ready.first().copied() else {
+                break;
+            };
+            let callback =
+                with_host_state(self.runtime_id, |host| host.timer_callback(id)).flatten();
             let Some(callback) = callback else { continue };
             if !callback.repeating { with_host_state(self.runtime_id, |host| host.remove_timer_callback(id)); }
             match callback.function.call(&JsValue::undefined(), &callback.args, &mut self.context) {
                 Ok(_) => report.tasks_executed += 1,
                 Err(err) => {
                     report.tasks_failed += 1;
-                    let _ = self.logger.log_record(&LogRecord::new(LogLevel::Warn, "orion::js", format!("timer callback failed: {err}")));
+                    let _ = self.logger.log_record(&LogRecord::new(
+                        LogLevel::Warn,
+                        "orion::js",
+                        format!("timer callback failed: {err}"),
+                    ));
                 }
             }
             if let Err(err) = self.drain_microtasks() {
                 report.tasks_failed += 1;
-                let _ = self.logger.log_record(&LogRecord::new(LogLevel::Warn, "orion::js", format!("microtask checkpoint failed: {err}")));
+                let _ = self.logger.log_record(&LogRecord::new(
+                    LogLevel::Warn,
+                    "orion::js",
+                    format!("microtask checkpoint failed: {err}"),
+                ));
             }
         }
-        report.execution_limit_reached = report.tasks_executed + report.tasks_failed >= MAX_TASKS_PER_POLL;
-        report.pending_tasks = with_host_state(self.runtime_id, |host| host.pending_timer_count()).unwrap_or(0);
+        report.execution_limit_reached =
+            report.tasks_executed + report.tasks_failed >= MAX_TASKS_PER_POLL;
+        report.pending_tasks =
+            with_host_state(self.runtime_id, |host| host.pending_timer_count()).unwrap_or(0);
         Ok(report)
     }
 
     fn drain_microtasks(&mut self) -> Result<()> {
-        self.context.run_jobs().map_err(|err| OrionError::new(
-            ErrorKind::Internal, "ORION_JS_MICROTASK_ERROR", format!("Promise microtask checkpoint failed: {err}")
-        ))
+        self.context.run_jobs().map_err(|err| {
+            OrionError::new(
+                ErrorKind::Internal,
+                "ORION_JS_MICROTASK_ERROR",
+                format!("Promise microtask checkpoint failed: {err}"),
+            )
+        })
     }
 
     /// Shuts down the JavaScript runtime and prevents further script evaluation.
