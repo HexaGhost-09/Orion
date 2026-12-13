@@ -46,7 +46,6 @@ enum Action {
     Home,
     Bookmark,
     Bookmarks,
-    History,
 }
 
 struct Browser {
@@ -404,7 +403,6 @@ impl eframe::App for Browser {
                     }
                 }
                 Action::Bookmarks => { self.show_bookmarks = !self.show_bookmarks; self.show_history = false; }
-                Action::History => { self.show_history = !self.show_history; self.show_bookmarks = false; }
             }
         }
         if ctx.input(|input| input.key_pressed(egui::Key::H) && input.modifiers.ctrl) {
