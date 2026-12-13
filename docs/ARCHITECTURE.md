@@ -105,8 +105,13 @@ This is a conceptual flow. Real browser execution must coordinate parsing, scrip
 | ipc | Typed inter-process communication |
 | embed | Stable public embedding API |
 | devtools | Inspection, diagnostics and debugging protocol |
+| graphics | Image, SVG, Canvas, and media resource contracts |
+| compositor | Layer tree, damage tracking, and compositing scene |
+| security | Process roles, origin keys, and sandbox policy contracts |
+| ipc | Versioned, bounded inter-process message envelopes |
+| embed | Public host-facing engine facade |
 
-The initial workspace contains only a subset of these crates. Planned crates should be introduced when their interfaces and ownership are sufficiently clear; empty placeholder crates are not a substitute for implementation.
+The workspace now includes initial graphics, compositor, security, IPC, and embedding foundation crates. These provide documented and tested contracts, not completed GPU, media, sandbox, transport, or stable embedding implementations.
 
 ## 6. Dependency direction
 
