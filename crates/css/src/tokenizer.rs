@@ -138,7 +138,7 @@ pub fn tokenize(input: &str) -> Vec<CssToken> {
                     tokens.push(CssToken::Delim('#'));
                 }
             }
-            c if is_number_start(input, pos) => {
+            _ if is_number_start(input, pos) => {
                 let (num, next_pos) = read_number(input, pos);
                 pos = next_pos;
                 if input[pos..].starts_with('%') {
@@ -155,7 +155,7 @@ pub fn tokenize(input: &str) -> Vec<CssToken> {
                     tokens.push(CssToken::Number(num));
                 }
             }
-            c if is_ident_start(input, pos) => {
+            _ if is_ident_start(input, pos) => {
                 let (ident, next_pos) = read_ident(input, pos);
                 pos = next_pos;
                 if input[pos..].starts_with('(') {
