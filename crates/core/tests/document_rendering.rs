@@ -393,8 +393,9 @@ fn disabled_javascript_does_not_execute_scripts_and_preserves_rendering() {
             <head>
                 <style>
                     body { margin: 0px; }
-                    #box { width: 50px; height: 25px; background-color: #ff0000; }
-                    #box.expanded { width: 150px; height: 80px; background-color: #00ff00; }
+                    p { margin: 0px; }
+                    #box { width: 160px; height: 40px; background-color: #ff0000; }
+                    #box.expanded { width: 180px; height: 80px; background-color: #00ff00; }
                 </style>
             </head>
             <body>
@@ -425,13 +426,17 @@ fn disabled_javascript_does_not_execute_scripts_and_preserves_rendering() {
         .recorded_text
         .iter()
         .any(|t| t.text == "Static text"));
+    assert!(!rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Mutated text"));
 
     let box_id = rendered.document.get_element_by_id("box").unwrap();
     let box_layout = rendered.layout_tree.find_by_dom_node(box_id).unwrap();
-    assert_eq!(box_layout.dimensions.content.width, 50.0);
-    assert_eq!(box_layout.dimensions.content.height, 25.0);
+    assert_eq!(box_layout.dimensions.content.width, 160.0);
+    assert_eq!(box_layout.dimensions.content.height, 40.0);
     assert_eq!(rendered.pixels.pixel(10, 10), Some(Color::rgb(255, 0, 0)));
-    assert_ne!(rendered.pixels.pixel(100, 50), Some(Color::rgb(0, 255, 0)));
+    assert_ne!(rendered.pixels.pixel(170, 60), Some(Color::rgb(0, 255, 0)));
 }
 
 #[test]
