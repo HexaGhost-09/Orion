@@ -1,6 +1,7 @@
 //! Core lifecycle primitives. This crate contains no browser UI.
 
 use std::sync::atomic::{AtomicU64, Ordering};
+
 use orion_dom::Document;
 
 static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
@@ -11,7 +12,9 @@ pub struct EngineId(u64);
 
 impl EngineId {
     #[must_use]
-    pub const fn get(self) -> u64 { self.0 }
+    pub const fn get(self) -> u64 {
+        self.0
+    }
 }
 
 /// Configuration supplied by the embedding application.
@@ -48,13 +51,19 @@ impl Engine {
     }
 
     #[must_use]
-    pub const fn id(&self) -> EngineId { self.id }
+    pub const fn id(&self) -> EngineId {
+        self.id
+    }
 
     #[must_use]
-    pub const fn config(&self) -> &EngineConfig { &self.config }
+    pub const fn config(&self) -> &EngineConfig {
+        &self.config
+    }
 
     #[must_use]
-    pub fn create_document(&self) -> Document { Document::new() }
+    pub fn create_document(&self) -> Document {
+        Document::new()
+    }
 }
 
 #[cfg(test)]
