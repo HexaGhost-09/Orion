@@ -19,7 +19,7 @@ The charts below summarize the current repository state and roadmap. They are co
 
 ### Milestone progress
 
-![Orion milestone progress](docs/assets/milestone-progress.svg)
+![Orion milestone progress](https://raw.githubusercontent.com/HexaGhost-09/Orion/main/docs/assets/milestone-progress.svg)
 
 ### Workspace subsystem map
 
