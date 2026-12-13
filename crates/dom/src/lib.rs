@@ -5,9 +5,14 @@
 //! and ancestor iterators, and basic selector queries.
 
 pub mod document;
+pub mod event;
 pub mod node;
 pub mod traversal;
 
 pub use document::Document;
+pub use event::{
+    propagation_path, DomEvent, EventListenerOptions, EventPhase, EventRegistry, EventTargetId,
+    ListenerId,
+};
 pub use node::{Attribute, DocumentTypeData, ElementData, Node, NodeId, NodeKind};
 pub use traversal::{AncestorsIter, DescendantsIter};

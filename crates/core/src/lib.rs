@@ -11,6 +11,7 @@ pub mod subsystem;
 
 pub use config::EngineConfig;
 pub use diagnostics::{EngineDiagnostics, SubsystemSnapshot};
+pub use dom::{DomEvent, EventPhase, EventTargetId};
 pub use engine::{Engine, EngineBuilder, EngineId};
 pub use error::{ErrorKind, OrionError, Result};
 pub use javascript::{

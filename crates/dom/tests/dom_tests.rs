@@ -1,6 +1,9 @@
 //! Tests for DOM node creation, attributes, tree mutation, traversal, and queries.
 
-use dom::{Attribute, Document, NodeKind};
+use dom::{
+    propagation_path, Attribute, Document, DomEvent, EventListenerOptions, EventPhase,
+    EventRegistry, EventTargetId, NodeKind,
+};
 
 #[test]
 fn creates_and_mutates_nodes_with_parent_child_links() {
@@ -137,4 +140,63 @@ fn element_attribute_helpers_handle_case_and_updates() {
     );
     assert!(!el.has_attribute("data-role"));
     assert!(matches!(doc.get(el_id).unwrap().kind, NodeKind::Element(_)));
+}
+
+#[test]
+fn propagation_path_and_event_registry_behave_correctly() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let html = doc.create_element("html");
+    let body = doc.create_element("body");
+    let btn = doc.create_element("button");
+    doc.append_child(root, html).unwrap();
+    doc.append_child(html, body).unwrap();
+    doc.append_child(body, btn).unwrap();
+
+    assert_eq!(
+        propagation_path(&doc, EventTargetId::Node(btn)),
+        vec![
+            EventTargetId::Window,
+            EventTargetId::Node(root),
+            EventTargetId::Node(html),
+            EventTargetId::Node(body),
+            EventTargetId::Node(btn),
+        ]
+    );
+    assert_eq!(
+        propagation_path(&doc, EventTargetId::Window),
+        vec![EventTargetId::Window]
+    );
+
+    let mut reg = EventRegistry::new();
+    let target = EventTargetId::Node(btn);
+    assert!(reg.add_listener(target, "click", 1u32, EventListenerOptions::default()));
+    // Duplicate (same callback and capture=false) is ignored
+    assert!(!reg.add_listener(target, "click", 1u32, EventListenerOptions::default()));
+    // Different capture flag is distinct
+    assert!(reg.add_listener(
+        target,
+        "click",
+        1u32,
+        EventListenerOptions {
+            capture: true,
+            once: false,
+        }
+    ));
+    assert_eq!(reg.listener_count(target, "click"), 2);
+
+    assert!(reg.remove_listener(target, "click", &1u32, false));
+    assert_eq!(reg.listener_count(target, "click"), 1);
+
+    let mut ev = DomEvent::new("click", true, false);
+    ev.prevent_default();
+    assert!(!ev.default_prevented);
+
+    let mut cancelable_ev = DomEvent::new("click", true, true);
+    cancelable_ev.prevent_default();
+    assert!(cancelable_ev.default_prevented);
+    cancelable_ev.stop_immediate_propagation();
+    assert!(cancelable_ev.propagation_stopped);
+    assert!(cancelable_ev.immediate_propagation_stopped);
+    assert_eq!(EventPhase::Capturing as u8, 1);
 }

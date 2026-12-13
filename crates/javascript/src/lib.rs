@@ -9,18 +9,22 @@
 //! - `console.log`, `console.info`, `console.warn`, and `console.error` routed to [`logging::Logger`].
 //! - `window` global alias and `document` (`documentElement`, `body`, `getElementById`,
 //!   `querySelector`, `querySelectorAll`).
-//! - `Element` (`tagName`, `id`, `textContent` get/set, `getAttribute`, `setAttribute`)
-//!   mutating the live Orion [`dom::Document`].
+//! - `Element` (`tagName`, `id`, `textContent` get/set, `getAttribute`, `setAttribute`,
+//!   `addEventListener`, `removeEventListener`, `dispatchEvent`) mutating the live Orion [`dom::Document`].
+//! - DOM `Event` (`type`, `target`, `currentTarget`, `eventPhase`, `bubbles`, `cancelable`,
+//!   `defaultPrevented`, `preventDefault()`, `stopPropagation()`, `stopImmediatePropagation()`)
+//!   with capture, target, and bubble propagation across `window`, `document`, and elements.
 //! - Ordered execution of inline `<script>` elements and origin-checked external
 //!   `<script src="...">` elements via [`network::ResourceLoader`].
 //!
 //! ## Currently Unsupported
 //! - Event loop, `setTimeout`/`setInterval`, `Promise` microtask draining across host ticks, and `fetch`.
-//! - DOM events (`addEventListener`), node creation/mutation (`createElement`, `appendChild`, `innerHTML`).
-//! - Inline `element.style` manipulation, CSSOM, and `async`/`defer`/ES module scripts.
+//! - Node creation/mutation (`createElement`, `appendChild`, `innerHTML`).
+//! - Keyboard/pointer browser UI input events and `async`/`defer`/ES module scripts.
 
 pub mod console;
 pub mod dom_bindings;
+pub mod events;
 pub mod runtime;
 pub mod script_loader;
 

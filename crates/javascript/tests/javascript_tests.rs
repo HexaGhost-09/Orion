@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use dom::Node;
+use dom::{DomEvent, EventTargetId, Node};
 use error::ErrorKind;
 use html::parse_document;
 use javascript::{JsRuntime, JsRuntimeConfig, JsValueSummary, ScriptSecurityPolicy};
@@ -280,6 +280,231 @@ fn isolates_separate_runtimes_and_enforces_shutdown() {
     rt_a.shutdown();
     assert!(!rt_a.is_running());
     let err = rt_a.eval("1 + 1").unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Lifecycle);
+    assert_eq!(err.code(), "ORION_JS_NOT_RUNNING");
+}
+
+#[test]
+fn event_listeners_capture_bubble_targets_and_propagation_controls() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <body>
+                <div id="outer">
+                    <button id="btn">Click</button>
+                </div>
+                <p id="log"></p>
+            </body>
+        </html>
+    "#;
+    let doc = parse_document(html);
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::with_document(
+        doc,
+        logger,
+        JsRuntimeConfig::default(),
+        ScriptSecurityPolicy::default(),
+    )
+    .unwrap();
+
+    rt.eval(
+        r#"
+        const log = [];
+        const outer = document.getElementById("outer");
+        const btn = document.getElementById("btn");
+
+        window.addEventListener("click", (e) => {
+            log.push("win-cap:" + (e.currentTarget === window) + ":" + (e.target === btn));
+        }, true);
+        document.addEventListener("click", (e) => {
+            log.push("doc-cap:" + (e.currentTarget === document));
+        }, { capture: true });
+        outer.addEventListener("click", (e) => {
+            log.push("outer-cap");
+        }, true);
+        btn.addEventListener("click", (e) => {
+            log.push("btn-1");
+        });
+        btn.addEventListener("click", (e) => {
+            log.push("btn-2");
+        });
+        outer.addEventListener("click", (e) => {
+            log.push("outer-bub");
+        });
+        document.addEventListener("click", (e) => {
+            log.push("doc-bub");
+        });
+        window.addEventListener("click", (e) => {
+            log.push("win-bub");
+        });
+
+        const ev = new Event("click", { bubbles: true, cancelable: true });
+        const notCanceled = btn.dispatchEvent(ev);
+        log.push("notCanceled=" + notCanceled);
+        document.getElementById("log").textContent = log.join("|");
+        "#,
+    )
+    .unwrap();
+
+    let updated = rt.document();
+    let log_id = updated.get_element_by_id("log").unwrap();
+    assert_eq!(
+        updated.text_content(log_id),
+        "win-cap:true:true|doc-cap:true|outer-cap|btn-1|btn-2|outer-bub|doc-bub|win-bub|notCanceled=true"
+    );
+}
+
+#[test]
+fn event_removal_duplicates_once_and_stop_controls() {
+    let html = "<html><body><div id=\"box\"><button id=\"btn\">Go</button></div></body></html>";
+    let doc = parse_document(html);
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::with_document(
+        doc,
+        logger,
+        JsRuntimeConfig::default(),
+        ScriptSecurityPolicy::default(),
+    )
+    .unwrap();
+
+    let summary = rt
+        .eval(
+            r#"
+            const box = document.getElementById("box");
+            const btn = document.getElementById("btn");
+            const hits = [];
+
+            function dupFn() { hits.push("dup"); }
+            btn.addEventListener("ping", dupFn);
+            btn.addEventListener("ping", dupFn); // ignored duplicate
+            btn.addEventListener("ping", () => hits.push("once"), { once: true });
+
+            function removable() { hits.push("removed"); }
+            btn.addEventListener("ping", removable);
+            btn.removeEventListener("ping", removable);
+
+            btn.dispatchEvent(new Event("ping"));
+            btn.dispatchEvent(new Event("ping"));
+
+            // Test stopImmediatePropagation & preventDefault
+            let secondRan = false;
+            let parentRan = false;
+            box.addEventListener("action", () => { parentRan = true; });
+            btn.addEventListener("action", (e) => {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                hits.push("imm:" + e.defaultPrevented);
+            });
+            btn.addEventListener("action", () => { secondRan = true; });
+
+            const act = new Event("action", { bubbles: true, cancelable: true });
+            const res = btn.dispatchEvent(act);
+
+            // Non-cancelable event ignores preventDefault
+            const nonCancel = new Event("custom", { bubbles: false, cancelable: false });
+            btn.addEventListener("custom", (e) => e.preventDefault());
+            const nonCancelRes = btn.dispatchEvent(nonCancel);
+
+            hits.join(",") + "|res=" + res + "|second=" + secondRan + "|parent=" + parentRan + "|nonCancel=" + nonCancelRes;
+            "#,
+        )
+        .unwrap();
+
+    assert_eq!(
+        summary,
+        JsValueSummary::String(
+            "dup,once,dup,imm:true|res=false|second=false|parent=false|nonCancel=true".to_owned()
+        )
+    );
+}
+
+#[test]
+fn listener_removal_during_dispatch_and_stop_propagation() {
+    let html = "<html><body><div id=\"box\"><button id=\"btn\">Go</button></div></body></html>";
+    let doc = parse_document(html);
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::with_document(
+        doc,
+        logger,
+        JsRuntimeConfig::default(),
+        ScriptSecurityPolicy::default(),
+    )
+    .unwrap();
+
+    let summary = rt
+        .eval(
+            r#"
+            const box = document.getElementById("box");
+            const btn = document.getElementById("btn");
+            const trace = [];
+
+            function victim() { trace.push("victim"); }
+            btn.addEventListener("go", (e) => {
+                trace.push("first");
+                btn.removeEventListener("go", victim);
+                e.stopPropagation();
+            });
+            btn.addEventListener("go", victim);
+            box.addEventListener("go", () => trace.push("box"));
+
+            btn.dispatchEvent(new Event("go", { bubbles: true }));
+            trace.join(",");
+            "#,
+        )
+        .unwrap();
+
+    assert_eq!(summary, JsValueSummary::String("first".to_owned()));
+}
+
+#[test]
+fn runtime_dispatches_events_after_script_execution_and_rejects_after_shutdown() {
+    let html = r#"
+        <html>
+            <body>
+                <button id="btn">0</button>
+                <script>
+                    let count = 0;
+                    document.getElementById("btn").addEventListener("click", (e) => {
+                        count += 1;
+                        e.currentTarget.textContent = "clicked:" + count;
+                    });
+                </script>
+            </body>
+        </html>
+    "#;
+    let doc = parse_document(html);
+    let btn_id = doc.get_element_by_id("btn").unwrap();
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::with_document(
+        doc,
+        logger,
+        JsRuntimeConfig::default(),
+        ScriptSecurityPolicy::default(),
+    )
+    .unwrap();
+
+    rt.execute_document_scripts(None, None).unwrap();
+
+    let mut ev1 = DomEvent::new("click", true, true);
+    assert!(rt.dispatch_event(EventTargetId::Node(btn_id), &mut ev1).unwrap());
+    assert_eq!(rt.document().text_content(btn_id), "clicked:1");
+
+    let mut ev2 = DomEvent::new("click", true, true);
+    assert!(rt.dispatch_event(EventTargetId::Node(btn_id), &mut ev2).unwrap());
+    assert_eq!(rt.document().text_content(btn_id), "clicked:2");
+
+    // Invalid JS dispatchEvent argument throws TypeError
+    let invalid = rt
+        .eval("document.getElementById('btn').dispatchEvent({})")
+        .unwrap_err();
+    assert_eq!(invalid.code(), "ORION_JS_EVAL_ERROR");
+
+    // Shutdown prevents subsequent host event dispatch
+    rt.shutdown();
+    let mut ev3 = DomEvent::new("click", true, true);
+    let err = rt
+        .dispatch_event(EventTargetId::Node(btn_id), &mut ev3)
+        .unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Lifecycle);
     assert_eq!(err.code(), "ORION_JS_NOT_RUNNING");
 }

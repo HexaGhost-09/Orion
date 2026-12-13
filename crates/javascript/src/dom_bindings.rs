@@ -8,21 +8,39 @@ use boa_engine::object::builtins::JsArray;
 use boa_engine::object::ObjectInitializer;
 use boa_engine::property::Attribute;
 use boa_engine::{
-    js_string, Context, JsArgs, JsNativeError, JsObject, JsResult, JsValue, NativeFunction,
+    js_string, Context, JsArgs, JsNativeError, JsObject, JsResult, JsSymbol, JsValue,
+    NativeFunction,
 };
-use dom::{Document, Node, NodeId};
+use dom::{Document, DomEvent, EventRegistry, EventTargetId, Node, NodeId};
 use logging::Logger;
+
+use crate::events::{attach_event_target_methods, register_event_constructor};
 
 /// Host-defined state bound to a [`crate::JsRuntime`] without exposing Boa types.
 #[derive(Debug, Clone)]
 pub(crate) struct HostState {
     document: Rc<RefCell<Document>>,
     logger: Logger,
+    events: Rc<RefCell<EventRegistry<JsObject>>>,
+    event_objects: Rc<RefCell<HashMap<u64, Rc<RefCell<DomEvent>>>>>,
+    next_event_id: Rc<RefCell<u64>>,
+    event_id_symbol: JsSymbol,
+    roots_symbol: JsSymbol,
+    element_cache: Rc<RefCell<HashMap<usize, JsObject>>>,
 }
 
 impl HostState {
     pub(crate) fn new(document: Rc<RefCell<Document>>, logger: Logger) -> Self {
-        Self { document, logger }
+        Self {
+            document,
+            logger,
+            events: Rc::new(RefCell::new(EventRegistry::new())),
+            event_objects: Rc::new(RefCell::new(HashMap::new())),
+            next_event_id: Rc::new(RefCell::new(1)),
+            event_id_symbol: JsSymbol::new(Some(js_string!("orion.eventId"))),
+            roots_symbol: JsSymbol::new(Some(js_string!("orion.gcRoots"))),
+            element_cache: Rc::new(RefCell::new(HashMap::new())),
+        }
     }
 
     pub(crate) fn document(&self) -> Ref<'_, Document> {
@@ -35,6 +53,47 @@ impl HostState {
 
     pub(crate) fn logger(&self) -> &Logger {
         &self.logger
+    }
+
+    pub(crate) fn events(&self) -> Ref<'_, EventRegistry<JsObject>> {
+        self.events.borrow()
+    }
+
+    pub(crate) fn events_mut(&self) -> RefMut<'_, EventRegistry<JsObject>> {
+        self.events.borrow_mut()
+    }
+
+    pub(crate) fn event_id_symbol(&self) -> JsSymbol {
+        self.event_id_symbol.clone()
+    }
+
+    pub(crate) fn register_event_object(&self, event: Rc<RefCell<DomEvent>>) -> u64 {
+        let mut next = self.next_event_id.borrow_mut();
+        let id = *next;
+        *next += 1;
+        self.event_objects.borrow_mut().insert(id, event);
+        id
+    }
+
+    pub(crate) fn get_event_object(&self, id: u64) -> Option<Rc<RefCell<DomEvent>>> {
+        self.event_objects.borrow().get(&id).cloned()
+    }
+
+    pub(crate) fn unregister_event_object(&self, id: u64) {
+        self.event_objects.borrow_mut().remove(&id);
+    }
+}
+
+pub(crate) fn root_js_object(runtime_id: u64, obj: &JsObject, context: &mut Context) {
+    let sym = with_host_state(runtime_id, |host| host.roots_symbol.clone());
+    if let Some(sym) = sym {
+        if let Ok(roots_val) = context.global_object().get(sym, context) {
+            if let Some(roots_obj) = roots_val.as_object() {
+                if let Ok(arr) = JsArray::from_object(roots_obj.clone()) {
+                    let _ = arr.push(obj.clone(), context);
+                }
+            }
+        }
     }
 }
 
@@ -63,7 +122,19 @@ fn node_id_from_index(doc: &Document, index: usize) -> Option<NodeId> {
     doc.nodes().get(index).map(|n| n.id)
 }
 
-fn make_element_object(runtime_id: u64, node_index: usize, context: &mut Context) -> JsObject {
+pub(crate) fn make_element_object(
+    runtime_id: u64,
+    node_index: usize,
+    context: &mut Context,
+) -> JsObject {
+    if let Some(cached) = with_host_state(runtime_id, |host| {
+        host.element_cache.borrow().get(&node_index).cloned()
+    })
+    .flatten()
+    {
+        return cached;
+    }
+
     let tag_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
         let tag = with_host_state(runtime_id, |host| {
             let doc = host.document();
@@ -178,7 +249,7 @@ fn make_element_object(runtime_id: u64, node_index: usize, context: &mut Context
         Ok(JsValue::undefined())
     });
 
-    ObjectInitializer::new(context)
+    let element = ObjectInitializer::new(context)
         .accessor(
             js_string!("tagName"),
             Some(tag_getter),
@@ -199,7 +270,28 @@ fn make_element_object(runtime_id: u64, node_index: usize, context: &mut Context
         )
         .function(get_attr_fn, js_string!("getAttribute"), 1)
         .function(set_attr_fn, js_string!("setAttribute"), 2)
-        .build()
+        .build();
+
+    if let Some(node_id) = with_host_state(runtime_id, |host| {
+        node_id_from_index(&host.document(), node_index)
+    })
+    .flatten()
+    {
+        let _ = attach_event_target_methods(
+            &element,
+            runtime_id,
+            EventTargetId::Node(node_id),
+            context,
+        );
+    }
+
+    root_js_object(runtime_id, &element, context);
+    with_host_state(runtime_id, |host| {
+        host.element_cache
+            .borrow_mut()
+            .insert(node_index, element.clone());
+    });
+    element
 }
 
 /// Registers `window` and `document` bindings on `context`.
@@ -292,6 +384,18 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
         .build();
 
     let global = context.global_object();
+    if let Some(roots_sym) = with_host_state(runtime_id, |host| host.roots_symbol.clone()) {
+        let roots = JsArray::new(context);
+        global.set(roots_sym, roots, false, context)?;
+    }
+
+    let doc_root = with_host_state(runtime_id, |host| host.document().root());
+    if let Some(root_id) = doc_root {
+        attach_event_target_methods(&document, runtime_id, EventTargetId::Node(root_id), context)?;
+    }
+    attach_event_target_methods(&global, runtime_id, EventTargetId::Window, context)?;
+    register_event_constructor(context, runtime_id)?;
+
     global.set(js_string!("document"), document, false, context)?;
     global.set(js_string!("window"), global.clone(), false, context)?;
     Ok(())

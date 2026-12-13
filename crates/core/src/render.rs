@@ -138,6 +138,15 @@ pub(crate) fn render_html_with_logger(
         (parsed.document, ScriptExecutionReport::default())
     };
 
+    render_document_internal(document, parsed.errors, script_report, options)
+}
+
+pub(crate) fn render_document_internal(
+    document: Document,
+    html_errors: Vec<HtmlParseError>,
+    script_report: ScriptExecutionReport,
+    options: &RenderOptions,
+) -> Result<RenderedDocument> {
     let mut stylesheets = if options.include_default_ua {
         StylesheetSet::with_default_html_ua()
     } else {
@@ -172,7 +181,7 @@ pub(crate) fn render_html_with_logger(
 
     Ok(RenderedDocument {
         document,
-        html_errors: parsed.errors,
+        html_errors,
         css_errors,
         script_report,
         stylesheets,

@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use config::EngineConfig;
-use dom::Document;
+use dom::{Document, DomEvent, EventTargetId};
 use error::{ErrorKind, OrionError, Result};
-use javascript::{JsRuntime, JsRuntimeConfig, ScriptSecurityPolicy};
+use javascript::{JsRuntime, JsRuntimeConfig, ScriptExecutionReport, ScriptSecurityPolicy};
 use layout::Viewport;
 use logging::{set_global_logger, LogLevel, LogRecord, Logger};
 use platform::{initialize_platform, PlatformInfo};
@@ -14,7 +14,9 @@ use url::Url;
 
 use crate::diagnostics::{EngineDiagnostics, SubsystemSnapshot};
 use crate::lifecycle::EngineState;
-use crate::render::{render_html_with_logger, RenderOptions, RenderedDocument};
+use crate::render::{
+    render_document_internal, render_html_with_logger, RenderOptions, RenderedDocument,
+};
 use crate::subsystem::{Subsystem, SubsystemRegistry};
 
 static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
@@ -236,6 +238,33 @@ impl Engine {
     ) -> Result<JsRuntime> {
         self.state.require_running("create_js_runtime")?;
         JsRuntime::with_document(document, self.logger.clone(), config, security_policy)
+    }
+
+    /// Dispatches a [`DomEvent`] to `target` using an active [`JsRuntime`] while the engine is running.
+    pub fn dispatch_event(
+        &self,
+        runtime: &mut JsRuntime,
+        target: EventTargetId,
+        event: &mut DomEvent,
+    ) -> Result<bool> {
+        self.state.require_running("dispatch_event")?;
+        runtime.dispatch_event(target, event)
+    }
+
+    /// Renders an already-parsed (and potentially script-mutated) [`Document`] without
+    /// re-running `<script>` elements, keeping an active [`JsRuntime`] alive across events.
+    pub fn render_document(
+        &self,
+        document: &Document,
+        options: &RenderOptions,
+    ) -> Result<RenderedDocument> {
+        self.state.require_running("render_document")?;
+        render_document_internal(
+            document.clone(),
+            Vec::new(),
+            ScriptExecutionReport::default(),
+            options,
+        )
     }
 
     /// Renders an HTML document through the integrated DOM, CSS, style, layout,

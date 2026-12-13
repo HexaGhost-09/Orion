@@ -8,12 +8,13 @@ use std::thread;
 
 use config::EngineConfig;
 use core::{
-    render_html, render_html_with_options, Engine, JsRuntimeConfig, RenderOptions, ResourceLoader,
-    ScriptSecurityPolicy, Viewport,
+    render_html, render_html_with_options, DomEvent, Engine, EventTargetId, JsRuntimeConfig,
+    RenderOptions, ResourceLoader, ScriptSecurityPolicy, Viewport,
 };
 use css::Color;
 use dom::Node;
 use error::ErrorKind;
+use html::parse_document;
 use logging::{LogFormat, LogLevel, Logger, MemorySink};
 use network::{HttpClient, HttpClientConfig};
 use paint::DisplayCommand;
@@ -553,4 +554,104 @@ fn script_errors_do_not_prevent_subsequent_scripts_from_executing() {
     assert_eq!(rendered.script_report.scripts_executed, 2);
     assert_eq!(rendered.script_report.scripts_failed, 3);
     assert_eq!(rendered.script_report.errors.len(), 3);
+}
+
+#[test]
+fn javascript_responds_to_click_event_and_updates_rendered_dom_output() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <head>
+                <style>
+                    body { margin: 0px; }
+                    p { margin: 0px; }
+                    #panel { width: 180px; height: 40px; background-color: #224466; }
+                    #panel.active { width: 180px; height: 60px; background-color: #11aa44; }
+                </style>
+            </head>
+            <body>
+                <div id="panel">
+                    <button id="btn">Waiting for click</button>
+                </div>
+                <script>
+                    const panel = document.getElementById("panel");
+                    const btn = document.getElementById("btn");
+                    btn.addEventListener("click", (e) => {
+                        btn.textContent = "Clicked!";
+                        panel.setAttribute("class", "active");
+                        e.preventDefault();
+                    });
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let mut engine = test_engine();
+    let doc = parse_document(html);
+    let btn_id = doc.get_element_by_id("btn").unwrap();
+    let panel_id = doc.get_element_by_id("panel").unwrap();
+
+    let mut runtime = engine
+        .create_js_runtime_for_document(
+            doc,
+            JsRuntimeConfig::default(),
+            ScriptSecurityPolicy::default(),
+        )
+        .unwrap();
+    runtime.execute_document_scripts(None, None).unwrap();
+
+    let viewport = Viewport::new(240.0, 120.0);
+    let before = engine
+        .render_document(&runtime.document(), &RenderOptions::with_viewport(viewport))
+        .unwrap();
+    assert!(before
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Waiting for click"));
+    assert_eq!(
+        before.pixels.pixel(10, 10),
+        Some(Color::rgb(0x22, 0x44, 0x66))
+    );
+
+    let mut click = DomEvent::new("click", true, true);
+    let not_canceled = engine
+        .dispatch_event(&mut runtime, EventTargetId::Node(btn_id), &mut click)
+        .unwrap();
+    assert!(!not_canceled);
+    assert!(click.default_prevented);
+
+    let after = engine
+        .render_document(&runtime.document(), &RenderOptions::with_viewport(viewport))
+        .unwrap();
+    assert!(after.recorded_text.iter().any(|t| t.text == "Clicked!"));
+    assert!(!after
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Waiting for click"));
+    assert_eq!(
+        after.pixels.pixel(10, 10),
+        Some(Color::rgb(0x11, 0xaa, 0x44))
+    );
+    assert_eq!(
+        after
+            .layout_tree
+            .find_by_dom_node(panel_id)
+            .unwrap()
+            .dimensions
+            .content
+            .height,
+        60.0
+    );
+
+    engine.shutdown().unwrap();
+    let mut after_shutdown = DomEvent::new("click", true, true);
+    let err = engine
+        .dispatch_event(
+            &mut runtime,
+            EventTargetId::Node(btn_id),
+            &mut after_shutdown,
+        )
+        .unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Lifecycle);
+    assert_eq!(err.code(), "ORION_ENGINE_NOT_RUNNING");
 }

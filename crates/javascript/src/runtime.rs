@@ -6,14 +6,15 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use boa_engine::{Context, JsValue, Source};
-use dom::{Document, Node};
+use dom::{Document, DomEvent, EventTargetId, Node};
 use error::{ErrorKind, OrionError, Result};
 use logging::{LogLevel, LogRecord, Logger};
 use network::{ResourceKind, ResourceLoader};
 use url::Url;
 
 use crate::console::register_console;
-use crate::dom_bindings::{register_dom, register_host_state, remove_host_state, HostState};
+use crate::dom_bindings::{register_dom, register_host_state, remove_host_state, with_host_state, HostState};
+use crate::events::{build_js_event, dispatch_event_in_context};
 use crate::script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};
 
 static NEXT_RUNTIME_ID: AtomicU64 = AtomicU64::new(1);
@@ -204,6 +205,49 @@ impl JsRuntime {
         self.shutdown();
         let empty = Document::new();
         std::mem::replace(&mut *self.document.borrow_mut(), empty)
+    }
+
+    /// Dispatches `event` to `target` in this runtime's JavaScript context.
+    ///
+    /// Returns `Ok(true)` if `event.preventDefault()` was not called on a cancelable
+    /// event, or `Ok(false)` if the event was canceled.
+    pub fn dispatch_event(
+        &mut self,
+        target: EventTargetId,
+        event: &mut DomEvent,
+    ) -> Result<bool> {
+        if !self.running {
+            return Err(OrionError::new(
+                ErrorKind::Lifecycle,
+                "ORION_JS_NOT_RUNNING",
+                "cannot dispatch event after JavaScript runtime shutdown",
+            ));
+        }
+
+        let event_rc = Rc::new(RefCell::new(event.clone()));
+        let event_obj = build_js_event(self.runtime_id, event_rc.clone(), &mut self.context);
+        let sym = with_host_state(self.runtime_id, |host| host.event_id_symbol());
+
+        let not_canceled = dispatch_event_in_context(
+            self.runtime_id,
+            target,
+            event_rc.clone(),
+            &event_obj,
+            &mut self.context,
+        );
+
+        if let Some(sym) = sym {
+            if let Ok(id_val) = event_obj.get(sym, &mut self.context) {
+                if let Some(id_num) = id_val.as_number() {
+                    with_host_state(self.runtime_id, |host| {
+                        host.unregister_event_object(id_num as u64);
+                    });
+                }
+            }
+        }
+
+        *event = event_rc.borrow().clone();
+        Ok(not_canceled)
     }
 
     /// Evaluates a JavaScript source string in this runtime's context.
