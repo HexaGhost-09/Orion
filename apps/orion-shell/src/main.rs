@@ -7,7 +7,11 @@ fn main() {
     let html = "<html><body><h1>Hello from Orion</h1><p>Engine foundation is running.</p></body></html>";
     let document = parse_fragment(html);
 
-    println!("{} engine {}", engine.config().product_name, engine.id().get());
+    println!(
+        "{} engine {}",
+        engine.config().product_name,
+        engine.id().get()
+    );
     println!("Parsed {} prototype DOM nodes:", document.nodes().len());
 
     for node in document.nodes() {
@@ -18,5 +22,6 @@ fn main() {
         };
         println!("  {}: {}", node.id.index(), description);
     }
+
     println!("This is parser scaffolding, not a web-compatible browser.");
 }
