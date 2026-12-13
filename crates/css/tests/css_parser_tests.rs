@@ -115,7 +115,7 @@ fn recovers_from_invalid_declarations_and_unsupported_at_rules() {
         p {
             unknown-prop: 123px;
             color: not-a-color;
-            missing-colon
+            missing-colon;
             display: flex;
             margin: 10px 20px 30px;
             border: 1px dashed #abc;
