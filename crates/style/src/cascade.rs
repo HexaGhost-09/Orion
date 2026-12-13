@@ -173,7 +173,10 @@ pub fn compute_styles(doc: &Document, stylesheets: &StylesheetSet) -> StyleMap {
         // Apply `font-size` and `color` first so `em` units and `currentColor`
         // (such as omitted border colors) on the same element use the final resolved values.
         for item in &matched {
-            if matches!(item.declaration.property, Property::FontSize | Property::Color) {
+            if matches!(
+                item.declaration.property,
+                Property::FontSize | Property::Color
+            ) {
                 computed.apply_declaration(
                     item.declaration,
                     parent_style.as_ref(),
@@ -186,7 +189,10 @@ pub fn compute_styles(doc: &Document, stylesheets: &StylesheetSet) -> StyleMap {
         }
 
         for item in &matched {
-            if !matches!(item.declaration.property, Property::FontSize | Property::Color) {
+            if !matches!(
+                item.declaration.property,
+                Property::FontSize | Property::Color
+            ) {
                 computed.apply_declaration(
                     item.declaration,
                     parent_style.as_ref(),
