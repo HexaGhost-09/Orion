@@ -11,7 +11,31 @@ Our goal is to build a complete, embeddable web engine with its own HTML, DOM, C
 
 Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-party libraries for supporting capabilities, but its browser-engine implementation is developed independently.
 
-> **Project status:** Early development (Foundation + HTML/DOM). Orion **cannot render websites yet**. The current codebase provides the Cargo workspace, core engine lifecycle, configuration, structured errors, logging/diagnostics, platform abstraction, URL parsing, a DOM arena, and an initial WHATWG-inspired HTML tokenizer and tree builder.
+> **Project status:** Early development (foundation through initial rendering pipeline). Orion **cannot render arbitrary websites yet**. The repository contains working foundations for engine lifecycle, configuration, diagnostics, URL/network loading, DOM, HTML/CSS parsing, style resolution, basic layout, and software display-list rasterization. Later-stage graphics, security, IPC, and embedding crates currently provide partial interfaces or scaffolding rather than complete browser capabilities.
+
+## Development progress
+
+The charts below summarize the current repository state and roadmap. They are committed SVG assets, so GitHub renders them directly in this README.
+
+### Milestone progress
+
+![Orion milestone progress](docs/assets/milestone-progress.svg)
+
+### Workspace subsystem map
+
+![Orion subsystem implementation treemap](docs/assets/subsystem-treemap.svg)
+
+### Browser rendering pipeline
+
+![Orion rendering pipeline status](docs/assets/rendering-pipeline.svg)
+
+**How to read these charts**
+- **Implemented** means a usable foundation exists for the documented subset; it does not mean full standards support.
+- **Partial** means the subsystem works for a limited feature set and has documented gaps.
+- **Scaffold** means interfaces, contracts, or policy types exist, while the production implementation remains pending.
+- **Planned** means the capability is not implemented yet.
+- Milestone percentages are qualitative engineering estimates based on the roadmap and documented implementation state. They are not test pass rates, code coverage, or a claim of standards compliance.
+- The charts are maintained with the repository documentation and must be revised when implementation status changes.
 
 ## Project goals
 
@@ -39,6 +63,12 @@ Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-
 | `layout` | Independent `LayoutTree`, configurable `Viewport`, block/inline normal flow, box model, text wrapping, and overflow flags |
 | `paint` | Backend-independent `DisplayList`, render-tree painter, `RenderBackend` trait, and `SoftwareBackend` RGBA8 rasterizer |
 | `core` | `Engine`, `EngineBuilder`, `EngineState` lifecycle, `SubsystemRegistry`, and `EngineDiagnostics` |
+| `javascript` | Initial crate boundary for the future JavaScript runtime adapter; browser bindings and execution integration remain pending |
+| `graphics` | Initial image, SVG, Canvas, and media resource contracts; decoding and execution remain pending |
+| `compositor` | Initial layer and damage-region contracts; compositing and presentation remain pending |
+| `security` | Process-role, origin, and sandbox policy foundations; OS enforcement remains pending |
+| `ipc` | Versioned message-envelope and payload-validation foundations; transport and process integration remain pending |
+| `embed` | Initial host-facing `OrionEngine` facade; navigation, callbacks, and stable API guarantees remain pending |
 | `browser` | Minimal CLI development host (`apps/browser`); not the engine itself |
 
 ## HTML & DOM Support Status
@@ -95,7 +125,7 @@ Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-
 - `build_display_list()` traversing `LayoutTree` in basic painting order (viewport clip/canvas -> background -> border -> overflow clip -> text/children).
 - `RenderBackend` trait and `SoftwareBackend` (RGBA8 CPU rasterizer with alpha blending and clip-stack intersection).
 
-**Unsupported (Planned for Future Milestones):**
+**Unsupported:**
 - Hardware GPU backend (`wgpu` planned) and native window surface presentation.
 - Font shaping and glyph rasterization (`rustybuzz` / `swash` planned; `SoftwareBackend` currently records `DrawText` commands without drawing glyphs).
 - `border-radius`, box shadows, gradients, images, and `z-index` stacking contexts.
