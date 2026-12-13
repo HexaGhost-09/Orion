@@ -44,6 +44,7 @@ pub fn tokenize(input: &str) -> Vec<Token> {
             rest = &rest[1..];
         }
     }
+
     tokens
 }
 
@@ -64,10 +65,16 @@ pub fn parse_fragment(input: &str) -> Document {
             }
             Token::EndTag(name) => {
                 if stack.len() > 1 {
-                    let matches = stack.last()
+                    let matches = stack
+                        .last()
                         .and_then(|id| document.get(*id))
-                        .is_some_and(|node| matches!(&node.kind, NodeKind::Element { name: open } if open == &name));
-                    if matches { stack.pop(); }
+                        .is_some_and(|node| {
+                            matches!(&node.kind, NodeKind::Element { name: open } if open == &name)
+                        });
+
+                    if matches {
+                        stack.pop();
+                    }
                 }
             }
             Token::Text(data) => {
@@ -77,6 +84,7 @@ pub fn parse_fragment(input: &str) -> Document {
             }
         }
     }
+
     document
 }
 
@@ -86,11 +94,14 @@ mod tests {
 
     #[test]
     fn tokenizes_basic_markup() {
-        assert_eq!(tokenize("<p>Hello</p>"), vec![
-            Token::StartTag("p".into()),
-            Token::Text("Hello".into()),
-            Token::EndTag("p".into()),
-        ]);
+        assert_eq!(
+            tokenize("<p>Hello</p>"),
+            vec![
+                Token::StartTag("p".into()),
+                Token::Text("Hello".into()),
+                Token::EndTag("p".into()),
+            ]
+        );
     }
 
     #[test]
