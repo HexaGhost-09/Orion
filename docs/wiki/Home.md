@@ -6,11 +6,11 @@ Orion is an independent, open-source, full browser engine written primarily in R
 
 ## Documentation
 
-- [Architecture](../ARCHITECTURE.md) — subsystem architecture, crate ownership, process model, embedding contract, and security requirements.
-- [Roadmap](../ROADMAP.md) — staged milestones from the foundation through a stable 1.0 release.
-- [Standards and compatibility](../STANDARDS.md) — standards references, implementation policy, WPT testing, and support-status vocabulary.
-- [Contributing](../../CONTRIBUTING.md) — development setup and contribution principles.
-- [Security](../../SECURITY.md) — current limitations and vulnerability reporting.
+- [Architecture](Architecture) — subsystem architecture, crate ownership, process model, embedding contract, and security requirements.
+- [Roadmap](Roadmap) — staged milestones from the foundation through a stable 1.0 release.
+- [Standards and compatibility](Standards) — standards references, implementation policy, WPT testing, and support-status vocabulary.
+- [Contributing](Contributing) — development setup and contribution principles.
+- [Security](Security) — current limitations and vulnerability reporting.
 
 ## Current status
 
@@ -25,4 +25,4 @@ Orion is pre-alpha. The repository contains a Cargo workspace, engine lifecycle 
 - Security and process isolation by design.
 - Measured compatibility rather than unsupported claims.
 
-The canonical documentation currently lives in the repository's docs directory. These pages are organized as a wiki-ready index.
+These pages are prepared for publication in the GitHub Wiki. The canonical source documents are also maintained in the repository under docs/.
