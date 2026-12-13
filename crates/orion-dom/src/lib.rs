@@ -6,7 +6,9 @@ pub struct NodeId(usize);
 
 impl NodeId {
     #[must_use]
-    pub const fn index(self) -> usize { self.0 }
+    pub const fn index(self) -> usize {
+        self.0
+    }
 }
 
 /// Initial node types used by the parser prototype.
@@ -33,7 +35,9 @@ pub struct Document {
 }
 
 impl Default for Document {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Document {
@@ -50,10 +54,14 @@ impl Document {
     }
 
     #[must_use]
-    pub const fn root(&self) -> NodeId { NodeId(0) }
+    pub const fn root(&self) -> NodeId {
+        NodeId(0)
+    }
 
     #[must_use]
-    pub fn get(&self, id: NodeId) -> Option<&Node> { self.nodes.get(id.0) }
+    pub fn get(&self, id: NodeId) -> Option<&Node> {
+        self.nodes.get(id.0)
+    }
 
     pub fn append_child(&mut self, parent: NodeId, kind: NodeKind) -> Option<NodeId> {
         self.get(parent)?;
@@ -69,7 +77,9 @@ impl Document {
     }
 
     #[must_use]
-    pub fn nodes(&self) -> &[Node] { &self.nodes }
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
+    }
 }
 
 #[cfg(test)]
@@ -80,7 +90,15 @@ mod tests {
     fn append_child_records_parent_and_child() {
         let mut doc = Document::new();
         let root = doc.root();
-        let child = doc.append_child(root, NodeKind::Element { name: "html".into() }).unwrap();
+        let child = doc
+            .append_child(
+                root,
+                NodeKind::Element {
+                    name: "html".into(),
+                },
+            )
+            .unwrap();
+
         assert_eq!(doc.get(child).unwrap().parent, Some(root));
         assert_eq!(doc.get(root).unwrap().children, vec![child]);
     }
