@@ -1,0 +1,489 @@
+//! Arena-backed DOM [`Document`] implementation with tree mutation, traversal,
+//! and basic selector queries.
+
+use error::{ErrorKind, OrionError, Result};
+
+use crate::node::{Attribute, DocumentTypeData, ElementData, Node, NodeId, NodeKind};
+use crate::traversal::{AncestorsIter, DescendantsIter};
+
+/// Arena-backed DOM document.
+///
+/// Node `0` is always the root [`NodeKind::Document`]. Nodes created via
+/// [`Document::create_element`], [`Document::create_text`],
+/// [`Document::create_comment`], or [`Document::create_doctype`] start detached
+/// (`parent == None`) until inserted into the tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Document {
+    nodes: Vec<Node>,
+}
+
+impl Default for Document {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Document {
+    /// Creates a new empty [`Document`] containing only the root document node.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            nodes: vec![Node {
+                id: NodeId(0),
+                kind: NodeKind::Document,
+                parent: None,
+                children: Vec::new(),
+            }],
+        }
+    }
+
+    /// Returns the [`NodeId`] of the root [`NodeKind::Document`] node.
+    #[must_use]
+    pub const fn root(&self) -> NodeId {
+        NodeId(0)
+    }
+
+    /// Returns a reference to the [`Node`] identified by `id`, if it exists.
+    #[must_use]
+    pub fn get(&self, id: NodeId) -> Option<&Node> {
+        self.nodes.get(id.0)
+    }
+
+    /// Returns a mutable reference to the [`Node`] identified by `id`, if it exists.
+    #[must_use]
+    pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
+        self.nodes.get_mut(id.0)
+    }
+
+    /// Returns a slice of all nodes allocated in this document's arena.
+    #[must_use]
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
+    }
+
+    fn alloc_node(&mut self, kind: NodeKind) -> NodeId {
+        let id = NodeId(self.nodes.len());
+        self.nodes.push(Node {
+            id,
+            kind,
+            parent: None,
+            children: Vec::new(),
+        });
+        id
+    }
+
+    /// Creates a detached element node with the given tag name.
+    #[must_use]
+    pub fn create_element(&mut self, tag_name: impl Into<String>) -> NodeId {
+        self.alloc_node(NodeKind::Element(ElementData::new(tag_name)))
+    }
+
+    /// Creates a detached element node with the given tag name and attributes.
+    #[must_use]
+    pub fn create_element_with_attributes(
+        &mut self,
+        tag_name: impl Into<String>,
+        attributes: Vec<Attribute>,
+    ) -> NodeId {
+        self.alloc_node(NodeKind::Element(ElementData::with_attributes(
+            tag_name, attributes,
+        )))
+    }
+
+    /// Creates a detached text node.
+    #[must_use]
+    pub fn create_text(&mut self, data: impl Into<String>) -> NodeId {
+        self.alloc_node(NodeKind::Text(data.into()))
+    }
+
+    /// Creates a detached comment node.
+    #[must_use]
+    pub fn create_comment(&mut self, data: impl Into<String>) -> NodeId {
+        self.alloc_node(NodeKind::Comment(data.into()))
+    }
+
+    /// Creates a detached document-type node.
+    #[must_use]
+    pub fn create_doctype(
+        &mut self,
+        name: impl Into<String>,
+        public_id: impl Into<String>,
+        system_id: impl Into<String>,
+    ) -> NodeId {
+        self.alloc_node(NodeKind::DocumentType(DocumentTypeData::new(
+            name, public_id, system_id,
+        )))
+    }
+
+    fn validate_parent_child(&self, parent: NodeId, child: NodeId) -> Result<()> {
+        let Some(parent_node) = self.get(parent) else {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_INVALID_PARENT",
+                format!("parent node {} does not exist", parent.index()),
+            ));
+        };
+
+        if self.get(child).is_none() {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_INVALID_CHILD",
+                format!("child node {} does not exist", child.index()),
+            ));
+        }
+
+        if child == self.root() {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_ROOT_AS_CHILD",
+                "cannot insert the root Document node as a child",
+            ));
+        }
+
+        if !matches!(
+            parent_node.kind,
+            NodeKind::Document | NodeKind::Element(_)
+        ) {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_INVALID_PARENT_KIND",
+                "only Document and Element nodes can have children",
+            ));
+        }
+
+        if parent == child || self.ancestors(parent).any(|ancestor| ancestor == child) {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_HIERARCHY_CYCLE",
+                "cannot insert an ancestor node into its own descendant",
+            ));
+        }
+
+        Ok(())
+    }
+
+    fn detach_from_parent(&mut self, child: NodeId) {
+        if let Some(old_parent) = self.nodes[child.0].parent.take() {
+            self.nodes[old_parent.0]
+                .children
+                .retain(|&existing| existing != child);
+        }
+    }
+
+    /// Appends `child` as the last child of `parent`, detaching it from any
+    /// previous parent first.
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<()> {
+        self.validate_parent_child(parent, child)?;
+        self.detach_from_parent(child);
+        self.nodes[child.0].parent = Some(parent);
+        self.nodes[parent.0].children.push(child);
+        Ok(())
+    }
+
+    /// Inserts `new_child` immediately before `reference_child` under `parent`.
+    pub fn insert_before(
+        &mut self,
+        parent: NodeId,
+        new_child: NodeId,
+        reference_child: NodeId,
+    ) -> Result<()> {
+        self.validate_parent_child(parent, new_child)?;
+        if new_child == reference_child {
+            return Ok(());
+        }
+
+        let ref_pos = self.nodes[parent.0]
+            .children
+            .iter()
+            .position(|&c| c == reference_child)
+            .ok_or_else(|| {
+                OrionError::new(
+                    ErrorKind::Internal,
+                    "ORION_DOM_NOT_FOUND",
+                    "reference_child is not a child of parent",
+                )
+            })?;
+
+        self.detach_from_parent(new_child);
+        let insert_idx = self.nodes[parent.0]
+            .children
+            .iter()
+            .position(|&c| c == reference_child)
+            .unwrap_or(ref_pos);
+        self.nodes[new_child.0].parent = Some(parent);
+        self.nodes[parent.0].children.insert(insert_idx, new_child);
+        Ok(())
+    }
+
+    /// Removes `child` from `parent` and leaves it detached in the arena.
+    pub fn remove_child(&mut self, parent: NodeId, child: NodeId) -> Result<NodeId> {
+        let Some(parent_node) = self.get(parent) else {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_INVALID_PARENT",
+                format!("parent node {} does not exist", parent.index()),
+            ));
+        };
+
+        let Some(pos) = parent_node.children.iter().position(|&c| c == child) else {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_NOT_FOUND",
+                "child is not a child of parent",
+            ));
+        };
+
+        self.nodes[parent.0].children.remove(pos);
+        self.nodes[child.0].parent = None;
+        Ok(child)
+    }
+
+    /// Detaches `node` from its parent, if it has one.
+    pub fn remove_node(&mut self, node: NodeId) -> Result<()> {
+        if node == self.root() {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_CANNOT_REMOVE_ROOT",
+                "cannot remove the root Document node",
+            ));
+        }
+        if self.get(node).is_none() {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_NOT_FOUND",
+                format!("node {} does not exist", node.index()),
+            ));
+        }
+        self.detach_from_parent(node);
+        Ok(())
+    }
+
+    /// Returns the parent [`NodeId`] of `id`, if any.
+    #[must_use]
+    pub fn parent(&self, id: NodeId) -> Option<NodeId> {
+        self.get(id).and_then(|node| node.parent)
+    }
+
+    /// Returns the ordered slice of child [`NodeId`]s for `id`.
+    #[must_use]
+    pub fn children(&self, id: NodeId) -> &[NodeId] {
+        self.get(id).map_or(&[], |node| node.children.as_slice())
+    }
+
+    /// Returns the first child of `id`, if any.
+    #[must_use]
+    pub fn first_child(&self, id: NodeId) -> Option<NodeId> {
+        self.children(id).first().copied()
+    }
+
+    /// Returns the last child of `id`, if any.
+    #[must_use]
+    pub fn last_child(&self, id: NodeId) -> Option<NodeId> {
+        self.children(id).last().copied()
+    }
+
+    /// Returns the immediately preceding sibling of `id`, if any.
+    #[must_use]
+    pub fn prev_sibling(&self, id: NodeId) -> Option<NodeId> {
+        let parent = self.parent(id)?;
+        let siblings = self.children(parent);
+        let pos = siblings.iter().position(|&c| c == id)?;
+        pos.checked_sub(1).map(|idx| siblings[idx])
+    }
+
+    /// Returns the immediately following sibling of `id`, if any.
+    #[must_use]
+    pub fn next_sibling(&self, id: NodeId) -> Option<NodeId> {
+        let parent = self.parent(id)?;
+        let siblings = self.children(parent);
+        let pos = siblings.iter().position(|&c| c == id)?;
+        siblings.get(pos + 1).copied()
+    }
+
+    /// Returns a depth-first pre-order iterator over `root` and all its descendants.
+    #[must_use]
+    pub fn descendants(&self, root: NodeId) -> DescendantsIter<'_> {
+        DescendantsIter::new(self, root)
+    }
+
+    /// Returns an iterator walking upward through `id`'s ancestors.
+    #[must_use]
+    pub fn ancestors(&self, id: NodeId) -> AncestorsIter<'_> {
+        AncestorsIter::new(self, id)
+    }
+
+    /// Computes the DOM `textContent` string for `id`.
+    #[must_use]
+    pub fn text_content(&self, id: NodeId) -> String {
+        let Some(node) = self.get(id) else {
+            return String::new();
+        };
+        match &node.kind {
+            NodeKind::Text(data) | NodeKind::Comment(data) => data.clone(),
+            NodeKind::DocumentType(_) => String::new(),
+            NodeKind::Document | NodeKind::Element(_) => {
+                let mut out = String::new();
+                for desc in self.descendants(id) {
+                    if let Some(NodeKind::Text(data)) = self.get(desc).map(|n| &n.kind) {
+                        out.push_str(data);
+                    }
+                }
+                out
+            }
+        }
+    }
+
+    /// Returns the document's `<!DOCTYPE ...>` metadata, if present.
+    #[must_use]
+    pub fn doctype(&self) -> Option<&DocumentTypeData> {
+        self.children(self.root())
+            .iter()
+            .filter_map(|&id| self.get(id))
+            .find_map(|node| node.kind.as_doctype())
+    }
+
+    /// Returns the root element of the document (typically `<html>`), if present.
+    #[must_use]
+    pub fn document_element(&self) -> Option<NodeId> {
+        self.children(self.root())
+            .iter()
+            .copied()
+            .find(|&id| self.get(id).is_some_and(|n| n.kind.is_element()))
+    }
+
+    /// Finds the first element in tree order whose `id` attribute equals `id`.
+    #[must_use]
+    pub fn get_element_by_id(&self, id: &str) -> Option<NodeId> {
+        if id.is_empty() {
+            return None;
+        }
+        self.descendants(self.root()).find(|&node_id| {
+            self.get(node_id)
+                .and_then(Node::as_element)
+                .and_then(ElementData::id)
+                == Some(id)
+        })
+    }
+
+    /// Returns all elements in tree order matching `tag_name` (ASCII case-insensitive,
+    /// or `"*"` for all elements).
+    #[must_use]
+    pub fn get_elements_by_tag_name(&self, tag_name: &str) -> Vec<NodeId> {
+        let match_all = tag_name == "*";
+        self.descendants(self.root())
+            .filter(|&node_id| {
+                self.get(node_id)
+                    .and_then(Node::as_element)
+                    .is_some_and(|el| match_all || el.tag_name.eq_ignore_ascii_case(tag_name))
+            })
+            .collect()
+    }
+
+    /// Returns all elements in tree order whose `class` attribute contains `class_name`.
+    #[must_use]
+    pub fn get_elements_by_class_name(&self, class_name: &str) -> Vec<NodeId> {
+        if class_name.is_empty() {
+            return Vec::new();
+        }
+        self.descendants(self.root())
+            .filter(|&node_id| {
+                self.get(node_id)
+                    .and_then(Node::as_element)
+                    .is_some_and(|el| el.has_class(class_name))
+            })
+            .collect()
+    }
+
+    /// Returns the first element matching a basic selector (`tag`, `#id`, `.class`,
+    /// `tag.class`, `tag#id`, or space-separated descendant combinators).
+    #[must_use]
+    pub fn query_selector(&self, selector: &str) -> Option<NodeId> {
+        self.query_selector_all(selector).into_iter().next()
+    }
+
+    /// Returns all elements in tree order matching a basic selector (`tag`, `#id`,
+    /// `.class`, `tag.class`, `tag#id`, or space-separated descendant combinators).
+    #[must_use]
+    pub fn query_selector_all(&self, selector: &str) -> Vec<NodeId> {
+        let parts: Vec<&str> = selector.split_ascii_whitespace().collect();
+        if parts.is_empty() {
+            return Vec::new();
+        }
+
+        let mut results = Vec::new();
+        for node_id in self.descendants(self.root()) {
+            let Some(el) = self.get(node_id).and_then(Node::as_element) else {
+                continue;
+            };
+            let Some(last) = parts.last() else {
+                continue;
+            };
+            if !matches_compound_selector(el, last) {
+                continue;
+            }
+
+            if parts.len() == 1 || self.matches_ancestor_chain(node_id, &parts[..parts.len() - 1]) {
+                results.push(node_id);
+            }
+        }
+        results
+    }
+
+    fn matches_ancestor_chain(&self, node_id: NodeId, remaining: &[&str]) -> bool {
+        let Some((&target, rest)) = remaining.split_last() else {
+            return true;
+        };
+
+        for ancestor in self.ancestors(node_id) {
+            if let Some(el) = self.get(ancestor).and_then(Node::as_element) {
+                if matches_compound_selector(el, target)
+                    && self.matches_ancestor_chain(ancestor, rest)
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+fn matches_compound_selector(el: &ElementData, selector: &str) -> bool {
+    if selector.is_empty() {
+        return false;
+    }
+    if selector == "*" {
+        return true;
+    }
+
+    let mut rest = selector;
+    if !rest.starts_with('#') && !rest.starts_with('.') {
+        let end = rest.find(['#', '.']).unwrap_or(rest.len());
+        let tag = &rest[..end];
+        if !el.tag_name.eq_ignore_ascii_case(tag) {
+            return false;
+        }
+        rest = &rest[end..];
+    }
+
+    while !rest.is_empty() {
+        if let Some(after_hash) = rest.strip_prefix('#') {
+            let end = after_hash.find(['#', '.']).unwrap_or(after_hash.len());
+            let id = &after_hash[..end];
+            if id.is_empty() || el.id() != Some(id) {
+                return false;
+            }
+            rest = &after_hash[end..];
+        } else if let Some(after_dot) = rest.strip_prefix('.') {
+            let end = after_dot.find(['#', '.']).unwrap_or(after_dot.len());
+            let class = &after_dot[..end];
+            if class.is_empty() || !el.has_class(class) {
+                return false;
+            }
+            rest = &after_dot[end..];
+        } else {
+            return false;
+        }
+    }
+
+    true
+}

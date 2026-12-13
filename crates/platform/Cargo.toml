@@ -13,4 +13,5 @@ path = "src/lib.rs"
 error = { path = "../error" }
 logging = { path = "../logging" }
 
-[dev-dependencies]
+[lints]
+workspace = true

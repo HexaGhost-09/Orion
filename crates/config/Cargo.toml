@@ -1,0 +1,14 @@
+[package]
+name = "config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Engine configuration management and validation for Orion"
+
+[dependencies]
+error = { path = "../error" }
+logging = { path = "../logging" }
+
+[lints]
+workspace = true

@@ -1,27 +1,50 @@
-use core::{Engine, EngineConfig};
+//! Minimal command-line development host for the Orion engine foundation.
+
+use std::process::ExitCode;
+
+use config::EngineConfig;
+use core::Engine;
 use dom::NodeKind;
-use html::parse_fragment;
+use error::Result;
+use html::parse_document;
 
-fn main() {
-    let engine = Engine::new(EngineConfig::default());
-    let html = "<html><body><h1>Hello from Orion</h1><p>Engine foundation is running.</p></body></html>";
-    let document = parse_fragment(html);
+fn run() -> Result<()> {
+    let config = EngineConfig::from_env()?;
+    let mut engine = Engine::new(config)?;
 
+    let sample_url = engine.parse_url("https://example.org/welcome?mode=foundation")?;
+    let html = "<!DOCTYPE html><html><head><title>Orion</title></head><body><h1>Hello from Orion</h1><p>HTML &amp; DOM are running.</p></body></html>";
+    let document = parse_document(html);
+
+    println!("{}", engine.diagnostics());
     println!(
-        "{} engine {}",
-        engine.config().product_name,
-        engine.id().get()
+        "Parsed URL: {} (origin={:?})",
+        sample_url,
+        sample_url.origin()
     );
-    println!("Parsed {} prototype DOM nodes:", document.nodes().len());
+    println!("Parsed {} DOM nodes:", document.nodes().len());
 
     for node in document.nodes() {
         let description = match &node.kind {
             NodeKind::Document => "#document".to_owned(),
-            NodeKind::Element { name } => format!("<{name}>"),
-            NodeKind::Text { data } => format!("text({data:?})"),
+            NodeKind::DocumentType(dt) => format!("<!DOCTYPE {}>", dt.name),
+            NodeKind::Element(el) => format!("<{}>", el.tag_name),
+            NodeKind::Text(data) => format!("text({data:?})"),
+            NodeKind::Comment(data) => format!("<!-- {data} -->"),
         };
         println!("  {}: {}", node.id.index(), description);
     }
 
-    println!("This is parser scaffolding, not a web-compatible browser.");
+    println!("Note: Orion does not have CSS layout, painting, or rendering yet.");
+    engine.shutdown()
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("Orion browser host failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
 }

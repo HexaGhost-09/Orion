@@ -1,0 +1,10 @@
+[package]
+name = "error"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Structured error types and result conventions for Orion"
+
+[lints]
+workspace = true

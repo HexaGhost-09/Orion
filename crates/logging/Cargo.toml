@@ -1,0 +1,13 @@
+[package]
+name = "logging"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Logging and diagnostic infrastructure for Orion"
+
+[dependencies]
+error = { path = "../error" }
+
+[lints]
+workspace = true

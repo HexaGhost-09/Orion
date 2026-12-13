@@ -1,111 +1,31 @@
-//! Tiny HTML-like tokenizer prototype; not standards compliant.
+//! HTML tokenizer, character-reference decoder, and tree builder for Orion.
+//!
+//! References the WHATWG HTML Living Standard (§13.2 Parsing HTML documents).
+//!
+//! ## Implemented Behaviors
+//! - State-machine tokenization (`Data`, `Rcdata`, `Rawtext`, `ScriptData`,
+//!   tag/attribute states, comments, bogus comments, and `DOCTYPE`).
+//! - Named and numeric character reference decoding (`&amp;`, `&lt;`, `&quot;`,
+//!   `&#123;`, `&#x1F600;`, Windows-1252 C1 mapping, and `U+FFFD` replacement).
+//! - Deduplicated attribute parsing (double-quoted, single-quoted, unquoted,
+//!   and boolean attributes).
+//! - Tree construction with insertion modes (`Initial`, `BeforeHtml`,
+//!   `BeforeHead`, `InHead`, `Text`, `AfterHead`, `InBody`, `AfterBody`,
+//!   `AfterAfterBody`), void elements, implicit `html`/`head`/`body`/`p`
+//!   recovery, and text-node coalescing.
+//!
+//! ## Currently Unsupported
+//! - Adoption agency algorithm for misnested formatting elements (`<b><i></b></i>`).
+//! - Foster parenting and full HTML table/select/template insertion modes.
+//! - Foreign content namespaces (SVG and MathML).
+//! - Incremental streaming across chunked network buffers and `document.write()`.
+//! - Full 2,000+ entry WHATWG named-entity table (currently covers common entities).
 
-use dom::{Document, NodeKind};
+pub mod entities;
+pub mod tokenizer;
+pub mod tree_builder;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Token {
-    StartTag(String),
-    EndTag(String),
-    Text(String),
-}
-
-/// Prototype tokenizer. Attributes, comments, entities, raw-text states,
-/// malformed-input recovery and the WHATWG tokenizer state machine are TODO.
-#[must_use]
-pub fn tokenize(input: &str) -> Vec<Token> {
-    let mut tokens = Vec::new();
-    let mut rest = input;
-
-    while !rest.is_empty() {
-        if let Some(after) = rest.strip_prefix("</") {
-            if let Some(end) = after.find('>') {
-                tokens.push(Token::EndTag(after[..end].trim().to_ascii_lowercase()));
-                rest = &after[end + 1..];
-                continue;
-            }
-        } else if let Some(after) = rest.strip_prefix('<') {
-            if let Some(end) = after.find('>') {
-                let name = after[..end].split_whitespace().next().unwrap_or_default();
-                let name = name.trim_end_matches('/');
-                if !name.is_empty() {
-                    tokens.push(Token::StartTag(name.to_ascii_lowercase()));
-                }
-                rest = &after[end + 1..];
-                continue;
-            }
-        }
-
-        let next = rest.find('<').unwrap_or(rest.len());
-        if next > 0 {
-            tokens.push(Token::Text(rest[..next].to_owned()));
-            rest = &rest[next..];
-        } else {
-            tokens.push(Token::Text("<".into()));
-            rest = &rest[1..];
-        }
-    }
-
-    tokens
-}
-
-/// Builds a rudimentary tree from the prototype token stream.
-#[must_use]
-pub fn parse_fragment(input: &str) -> Document {
-    let mut document = Document::new();
-    let mut stack = vec![document.root()];
-
-    for token in tokenize(input) {
-        match token {
-            Token::StartTag(name) => {
-                if let Some(parent) = stack.last().copied() {
-                    if let Some(id) = document.append_child(parent, NodeKind::Element { name }) {
-                        stack.push(id);
-                    }
-                }
-            }
-            Token::EndTag(name) => {
-                if stack.len() > 1 {
-                    let matches = stack
-                        .last()
-                        .and_then(|id| document.get(*id))
-                        .is_some_and(|node| {
-                            matches!(&node.kind, NodeKind::Element { name: open } if open == &name)
-                        });
-
-                    if matches {
-                        stack.pop();
-                    }
-                }
-            }
-            Token::Text(data) => {
-                if let Some(parent) = stack.last().copied() {
-                    let _ = document.append_child(parent, NodeKind::Text { data });
-                }
-            }
-        }
-    }
-
-    document
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tokenizes_basic_markup() {
-        assert_eq!(
-            tokenize("<p>Hello</p>"),
-            vec![
-                Token::StartTag("p".into()),
-                Token::Text("Hello".into()),
-                Token::EndTag("p".into()),
-            ]
-        );
-    }
-
-    #[test]
-    fn parses_basic_fragment() {
-        assert_eq!(parse_fragment("<p>Hello</p>").nodes().len(), 3);
-    }
-}
+pub use tokenizer::{ParseError, Token, Tokenizer, TokenizerState, tokenize};
+pub use tree_builder::{
+    ParseResult, parse_document, parse_document_with_errors, parse_fragment,
+};

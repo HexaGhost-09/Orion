@@ -8,9 +8,13 @@ publish = false
 description = "Minimal command-line development host"
 
 [dependencies]
+config = { path = "../../crates/config" }
 core = { path = "../../crates/core" }
-html = { path = "../../crates/html" }
 dom = { path = "../../crates/dom" }
+error = { path = "../../crates/error" }
+html = { path = "../../crates/html" }
+logging = { path = "../../crates/logging" }
+url = { path = "../../crates/url" }
 
 [lints]
 workspace = true

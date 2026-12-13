@@ -4,10 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Experimental HTML parsing scaffolding for Orion"
+description = "HTML tokenizer, entity decoder, and tree builder for Orion"
 
 [dependencies]
 dom = { path = "../dom" }
+error = { path = "../error" }
 
 [lints]
 workspace = true

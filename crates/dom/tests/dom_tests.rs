@@ -1,0 +1,135 @@
+//! Tests for DOM node creation, attributes, tree mutation, traversal, and queries.
+
+use dom::{Attribute, Document, NodeKind};
+
+#[test]
+fn creates_and_mutates_nodes_with_parent_child_links() {
+    let mut doc = Document::new();
+    let root = doc.root();
+
+    let doctype = doc.create_doctype("html", "", "");
+    let html = doc.create_element("html");
+    let body = doc.create_element("body");
+    let p = doc.create_element_with_attributes(
+        "p",
+        vec![
+            Attribute::new("id", "intro"),
+            Attribute::new("class", "lead highlight"),
+        ],
+    );
+    let text = doc.create_text("Hello, Orion!");
+    let comment = doc.create_comment("greeting");
+
+    doc.append_child(root, doctype).unwrap();
+    doc.append_child(root, html).unwrap();
+    doc.append_child(html, body).unwrap();
+    doc.append_child(body, p).unwrap();
+    doc.append_child(p, text).unwrap();
+    doc.append_child(body, comment).unwrap();
+
+    assert_eq!(doc.doctype().unwrap().name, "html");
+    assert_eq!(doc.document_element(), Some(html));
+    assert_eq!(doc.parent(p), Some(body));
+    assert_eq!(doc.first_child(body), Some(p));
+    assert_eq!(doc.last_child(body), Some(comment));
+    assert_eq!(doc.next_sibling(p), Some(comment));
+    assert_eq!(doc.prev_sibling(comment), Some(p));
+    assert_eq!(doc.text_content(body), "Hello, Orion!");
+}
+
+#[test]
+fn insert_before_and_remove_child_update_links() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let div = doc.create_element("div");
+    let a = doc.create_element("a");
+    let b = doc.create_element("b");
+    let c = doc.create_element("c");
+
+    doc.append_child(root, div).unwrap();
+    doc.append_child(div, a).unwrap();
+    doc.append_child(div, c).unwrap();
+    doc.insert_before(div, b, c).unwrap();
+
+    assert_eq!(doc.children(div), &[a, b, c]);
+    assert_eq!(doc.prev_sibling(b), Some(a));
+    assert_eq!(doc.next_sibling(b), Some(c));
+
+    doc.remove_child(div, b).unwrap();
+    assert_eq!(doc.children(div), &[a, c]);
+    assert_eq!(doc.parent(b), None);
+    assert_eq!(doc.next_sibling(a), Some(c));
+}
+
+#[test]
+fn prevents_cycles_and_invalid_root_mutations() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let outer = doc.create_element("div");
+    let inner = doc.create_element("span");
+
+    doc.append_child(root, outer).unwrap();
+    doc.append_child(outer, inner).unwrap();
+
+    assert!(doc.append_child(inner, outer).is_err());
+    assert!(doc.append_child(outer, outer).is_err());
+    assert!(doc.append_child(outer, root).is_err());
+    assert!(doc.remove_node(root).is_err());
+
+    let text = doc.create_text("leaf");
+    assert!(doc.append_child(text, doc.create_element("p")).is_err());
+}
+
+#[test]
+fn traversal_and_queries_work_on_nested_tree() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let html = doc.create_element("html");
+    let body = doc.create_element("body");
+    let section = doc.create_element_with_attributes("section", vec![Attribute::new("id", "main")]);
+    let p1 = doc.create_element_with_attributes(
+        "p",
+        vec![Attribute::new("class", "card primary")],
+    );
+    let p2 = doc.create_element_with_attributes("p", vec![Attribute::new("class", "card")]);
+
+    doc.append_child(root, html).unwrap();
+    doc.append_child(html, body).unwrap();
+    doc.append_child(body, section).unwrap();
+    doc.append_child(section, p1).unwrap();
+    doc.append_child(section, p2).unwrap();
+
+    let order: Vec<_> = doc
+        .descendants(html)
+        .filter_map(|id| doc.get(id).and_then(|n| n.as_element()).map(|e| e.tag_name.as_str()))
+        .collect();
+    assert_eq!(order, vec!["html", "body", "section", "p", "p"]);
+
+    let ancestors: Vec<_> = doc.ancestors(p1).collect();
+    assert_eq!(ancestors, vec![section, body, html, root]);
+
+    assert_eq!(doc.get_element_by_id("main"), Some(section));
+    assert_eq!(doc.get_elements_by_tag_name("P"), vec![p1, p2]);
+    assert_eq!(doc.get_elements_by_class_name("card"), vec![p1, p2]);
+    assert_eq!(doc.query_selector("section#main p.primary"), Some(p1));
+    assert_eq!(doc.query_selector_all("body p.card"), vec![p1, p2]);
+}
+
+#[test]
+fn element_attribute_helpers_handle_case_and_updates() {
+    let mut doc = Document::new();
+    let el_id = doc.create_element("div");
+    let el = doc.get_mut(el_id).unwrap().as_element_mut().unwrap();
+
+    el.set_attribute("data-role", "banner");
+    assert_eq!(el.get_attribute("DATA-ROLE"), Some("banner"));
+    assert!(el.has_attribute("data-role"));
+
+    el.set_attribute("data-role", "navigation");
+    assert_eq!(el.get_attribute("data-role"), Some("navigation"));
+    assert_eq!(el.attributes.len(), 1);
+
+    assert_eq!(el.remove_attribute("data-role"), Some("navigation".to_owned()));
+    assert!(!el.has_attribute("data-role"));
+    assert!(matches!(doc.get(el_id).unwrap().kind, NodeKind::Element(_)));
+}
