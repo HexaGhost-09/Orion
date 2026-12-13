@@ -1,0 +1,13 @@
+[package]
+name = "orion-html"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental HTML parsing scaffolding for Orion"
+
+[dependencies]
+orion-dom = { path = "../orion-dom" }
+
+[lints]
+workspace = true
