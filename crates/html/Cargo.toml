@@ -1,13 +1,13 @@
 [package]
-name = "orion-core"
+name = "html"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Core lifecycle primitives for Orion"
+description = "Experimental HTML parsing scaffolding for Orion"
 
 [dependencies]
-orion-dom = { path = "../orion-dom" }
+dom = { path = "../dom" }
 
 [lints]
 workspace = true

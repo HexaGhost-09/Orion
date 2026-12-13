@@ -85,26 +85,26 @@ This is a conceptual flow. Real browser execution must coordinate parsing, scrip
 
 | Crate | Ownership |
 |---|---|
-| orion-core | Engine lifecycle, configuration, subsystem coordination |
-| orion-platform | Window-system and OS abstractions |
-| orion-html | HTML tokenizer and tree construction |
-| orion-dom | Document, nodes, mutation algorithms, events |
-| orion-css | CSS tokenizer, parser, selectors, values |
-| orion-style | Cascade, inheritance, computed styles |
-| orion-layout | Layout tree and layout algorithms |
-| orion-paint | Display lists and paint commands |
-| orion-compositor | Layers, surfaces, compositing |
-| orion-gpu | GPU backend and resource management |
-| orion-text | Font selection, shaping, glyph rasterization |
-| orion-js | Pluggable JavaScript engine adapter |
-| orion-webapi | Web IDL bindings and browser APIs |
-| orion-net | URL, HTTP, HTTPS, Fetch and networking |
-| orion-storage | Cookies, cache and web storage |
-| orion-media | Image, audio and video integration |
-| orion-security | Origins, permissions, policy and isolation |
-| orion-ipc | Typed inter-process communication |
-| orion-embed | Stable public embedding API |
-| orion-devtools | Inspection, diagnostics and debugging protocol |
+| core | Engine lifecycle, configuration, subsystem coordination |
+| platform | Window-system and OS abstractions |
+| html | HTML tokenizer and tree construction |
+| dom | Document, nodes, mutation algorithms, events |
+| css | CSS tokenizer, parser, selectors, values |
+| style | Cascade, inheritance, computed styles |
+| layout | Layout tree and layout algorithms |
+| paint | Display lists and paint commands |
+| compositor | Layers, surfaces, compositing |
+| gpu | GPU backend and resource management |
+| text | Font selection, shaping, glyph rasterization |
+| javascript | Pluggable JavaScript engine adapter |
+| webapi | Web IDL bindings and browser APIs |
+| network | URL, HTTP, HTTPS, Fetch and networking |
+| storage | Cookies, cache and web storage |
+| media | Image, audio and video integration |
+| security | Origins, permissions, policy and isolation |
+| ipc | Typed inter-process communication |
+| embed | Stable public embedding API |
+| devtools | Inspection, diagnostics and debugging protocol |
 
 The initial workspace contains only a subset of these crates. Planned crates should be introduced when their interfaces and ownership are sufficiently clear; empty placeholder crates are not a substitute for implementation.
 

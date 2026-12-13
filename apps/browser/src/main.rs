@@ -1,6 +1,6 @@
-use orion_core::{Engine, EngineConfig};
-use orion_dom::NodeKind;
-use orion_html::parse_fragment;
+use core::{Engine, EngineConfig};
+use dom::NodeKind;
+use html::parse_fragment;
 
 fn main() {
     let engine = Engine::new(EngineConfig::default());

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/orion-core", "crates/orion-dom", "crates/orion-html", "crates/orion-css", "apps/orion-shell"]
+members = ["crates/core", "crates/dom", "crates/html", "crates/css", "apps/browser"]
 
 [workspace.package]
 version = "0.1.0"

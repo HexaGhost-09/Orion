@@ -1,0 +1,13 @@
+[package]
+name = "core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core lifecycle primitives for Orion"
+
+[dependencies]
+dom = { path = "../dom" }
+
+[lints]
+workspace = true

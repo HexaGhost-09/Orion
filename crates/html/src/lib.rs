@@ -1,6 +1,6 @@
 //! Tiny HTML-like tokenizer prototype; not standards compliant.
 
-use orion_dom::{Document, NodeKind};
+use dom::{Document, NodeKind};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Token {

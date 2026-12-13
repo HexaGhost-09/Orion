@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use orion_dom::Document;
+use dom::Document;
 
 static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
 

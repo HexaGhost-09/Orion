@@ -1,0 +1,16 @@
+[package]
+name = "platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Platform abstraction layer for OS-specific code isolation"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+error = { path = "../error" }
+logging = { path = "../logging" }
+
+[dev-dependencies]

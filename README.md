@@ -25,11 +25,11 @@ Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-
 
 | Crate | Responsibility |
 |---|---|
-| `orion-core` | Engine lifecycle and top-level coordination |
-| `orion-dom` | Document and node model |
-| `orion-html` | HTML tokenization and parsing |
-| `orion-css` | CSS syntax and declarations |
-| `orion-shell` | Minimal development host; not the engine itself |
+| `core` | Engine lifecycle and top-level coordination |
+| `dom` | Document and node model |
+| `html` | HTML tokenization and parsing |
+| `css` | CSS syntax and declarations |
+| `browser` | Minimal development host; not the engine itself |
 
 Additional planned components are documented in [Architecture](docs/ARCHITECTURE.md).
 
@@ -41,7 +41,7 @@ Requires a recent stable Rust toolchain and Cargo.
 cargo fmt --all -- --check
 cargo test --workspace
 cargo build --workspace
-cargo run -p orion-shell
+cargo run -p browser
 ```
 
 The current shell is a development harness. Native windowing, GPU rendering, standards-compliant parsing, JavaScript, networking, and browser APIs will be introduced incrementally.
