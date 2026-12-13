@@ -48,7 +48,10 @@ fn performs_http_get_with_headers_and_body() {
 
     assert_eq!(resp.status, 200);
     assert_eq!(resp.status_text, "OK");
-    assert_eq!(resp.header("content-type"), Some("text/html; charset=utf-8"));
+    assert_eq!(
+        resp.header("content-type"),
+        Some("text/html; charset=utf-8")
+    );
     assert_eq!(resp.body, b"<h1>Hello</h1>");
     assert!(!resp.from_cache);
     handle.join().unwrap();
@@ -83,7 +86,8 @@ fn follows_relative_redirects_and_caches_responses() {
                 let mut buf = [0u8; 1024];
                 let _ = stream.read(&mut buf);
                 if i == 0 {
-                    let resp = "HTTP/1.1 302 Found\r\nLocation: /final.css\r\nContent-Length: 0\r\n\r\n";
+                    let resp =
+                        "HTTP/1.1 302 Found\r\nLocation: /final.css\r\nContent-Length: 0\r\n\r\n";
                     stream.write_all(resp.as_bytes()).unwrap();
                 } else {
                     let body = b"body { color: black; }";
@@ -103,13 +107,17 @@ fn follows_relative_redirects_and_caches_responses() {
     let loader = ResourceLoader::new(client);
 
     let start_url = Url::parse(&format!("http://127.0.0.1:{}/old.css", addr.port())).unwrap();
-    let first = loader.load(ResourceKind::CssStylesheet, &start_url).unwrap();
+    let first = loader
+        .load(ResourceKind::CssStylesheet, &start_url)
+        .unwrap();
     assert!(!first.from_cache);
     assert_eq!(first.url.path(), "/final.css");
     assert_eq!(first.bytes, b"body { color: black; }");
 
     // Second request to final URL hits cache without touching TCP listener
-    let second = loader.load(ResourceKind::CssStylesheet, &first.url).unwrap();
+    let second = loader
+        .load(ResourceKind::CssStylesheet, &first.url)
+        .unwrap();
     assert!(second.from_cache);
     assert_eq!(second.bytes, b"body { color: black; }");
 
@@ -127,7 +135,8 @@ fn rejects_unsafe_redirects_and_unsupported_schemes() {
     );
 
     let (base, handle) = spawn_test_server(|stream| {
-        let resp = "HTTP/1.1 302 Found\r\nLocation: file:///etc/passwd\r\nContent-Length: 0\r\n\r\n";
+        let resp =
+            "HTTP/1.1 302 Found\r\nLocation: file:///etc/passwd\r\nContent-Length: 0\r\n\r\n";
         stream.write_all(resp.as_bytes()).unwrap();
     });
 
@@ -142,7 +151,9 @@ fn enforces_timeouts_and_malformed_response_checks() {
         stream.write_all(b"NOT_HTTP\r\n\r\n").unwrap();
     });
     let client = HttpClient::new(HttpClientConfig::default());
-    let err = client.get(&Url::parse(&base_malformed).unwrap()).unwrap_err();
+    let err = client
+        .get(&Url::parse(&base_malformed).unwrap())
+        .unwrap_err();
     assert_eq!(err.code(), "ORION_NET_MALFORMED_RESPONSE");
     h1.join().unwrap();
 
@@ -154,7 +165,9 @@ fn enforces_timeouts_and_malformed_response_checks() {
         ..HttpClientConfig::default()
     };
     let fast_client = HttpClient::new(fast_cfg);
-    assert!(fast_client.get(&Url::parse(&base_timeout).unwrap()).is_err());
+    assert!(fast_client
+        .get(&Url::parse(&base_timeout).unwrap())
+        .is_err());
     h2.join().unwrap();
 }
 

@@ -435,12 +435,7 @@ fn normalize_path(raw: &str) -> String {
     out
 }
 
-type ParsedAuthority = (
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<u16>,
-);
+type ParsedAuthority = (Option<String>, Option<String>, Option<String>, Option<u16>);
 
 fn parse_authority(authority: &str, scheme: &Scheme) -> Result<ParsedAuthority> {
     if authority.is_empty() {
@@ -517,7 +512,12 @@ fn parse_authority(authority: &str, scheme: &Scheme) -> Result<ParsedAuthority> 
         None => None,
     };
 
-    Ok((username, password, Some(host_raw.to_ascii_lowercase()), port))
+    Ok((
+        username,
+        password,
+        Some(host_raw.to_ascii_lowercase()),
+        port,
+    ))
 }
 
 #[cfg(test)]
@@ -557,7 +557,9 @@ mod tests {
             "https://example.com/root.html?v=2"
         );
         assert_eq!(
-            base.resolve("//cdn.example.com/img.png").unwrap().serialize(),
+            base.resolve("//cdn.example.com/img.png")
+                .unwrap()
+                .serialize(),
             "https://cdn.example.com/img.png"
         );
         assert_eq!(

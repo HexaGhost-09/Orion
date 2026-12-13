@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use css::{Declaration, Property, Specificity, Stylesheet, parse_declarations, parse_stylesheet};
+use css::{parse_declarations, parse_stylesheet, Declaration, Property, Specificity, Stylesheet};
 use dom::{Document, Node, NodeId};
 
 use crate::computed::{ComputedStyle, INITIAL_FONT_SIZE_PX};
@@ -117,17 +117,34 @@ pub fn compute_styles(doc: &Document, stylesheets: &StylesheetSet) -> StyleMap {
             continue;
         };
 
-        let parent_style = doc.parent(node_id).and_then(|pid| styles.get(&pid)).cloned();
+        let parent_style = doc
+            .parent(node_id)
+            .and_then(|pid| styles.get(&pid))
+            .cloned();
         let mut computed = ComputedStyle::inherit_from(parent_style.as_ref());
 
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
         for sheet in &stylesheets.user_agent {
-            collect_matching_rules(doc, node_id, sheet, Origin::UserAgent, &mut order, &mut matched);
+            collect_matching_rules(
+                doc,
+                node_id,
+                sheet,
+                Origin::UserAgent,
+                &mut order,
+                &mut matched,
+            );
         }
         for sheet in &stylesheets.author {
-            collect_matching_rules(doc, node_id, sheet, Origin::Author, &mut order, &mut matched);
+            collect_matching_rules(
+                doc,
+                node_id,
+                sheet,
+                Origin::Author,
+                &mut order,
+                &mut matched,
+            );
         }
 
         let inline_decls = el
@@ -156,7 +173,11 @@ pub fn compute_styles(doc: &Document, stylesheets: &StylesheetSet) -> StyleMap {
         // Apply font-size first so `em` units on the same element use the resolved font-size.
         for item in &matched {
             if item.declaration.property == Property::FontSize {
-                computed.apply_declaration(item.declaration, parent_style.as_ref(), root_font_size_px);
+                computed.apply_declaration(
+                    item.declaration,
+                    parent_style.as_ref(),
+                    root_font_size_px,
+                );
             }
         }
         if Some(node_id) == doc_element {
@@ -165,7 +186,11 @@ pub fn compute_styles(doc: &Document, stylesheets: &StylesheetSet) -> StyleMap {
 
         for item in &matched {
             if item.declaration.property != Property::FontSize {
-                computed.apply_declaration(item.declaration, parent_style.as_ref(), root_font_size_px);
+                computed.apply_declaration(
+                    item.declaration,
+                    parent_style.as_ref(),
+                    root_font_size_px,
+                );
             }
         }
 

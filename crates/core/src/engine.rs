@@ -6,8 +6,8 @@ use std::time::Instant;
 use config::EngineConfig;
 use dom::Document;
 use error::{ErrorKind, OrionError, Result};
-use logging::{LogLevel, LogRecord, Logger, set_global_logger};
-use platform::{PlatformInfo, initialize_platform};
+use logging::{set_global_logger, LogLevel, LogRecord, Logger};
+use platform::{initialize_platform, PlatformInfo};
 use url::Url;
 
 use crate::diagnostics::{EngineDiagnostics, SubsystemSnapshot};

@@ -123,8 +123,6 @@ impl LayoutTree {
     /// Finds the [`LayoutBox`] associated with a given DOM [`NodeId`], if visible.
     #[must_use]
     pub fn find_by_dom_node(&self, dom_id: NodeId) -> Option<&LayoutBox> {
-        self.boxes
-            .iter()
-            .find(|b| b.dom_node == Some(dom_id))
+        self.boxes.iter().find(|b| b.dom_node == Some(dom_id))
     }
 }

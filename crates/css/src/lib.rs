@@ -20,14 +20,14 @@ pub mod tokenizer;
 pub mod value;
 
 pub use parser::{
-    CssParseError, CssParseResult, Declaration, StyleRule, Stylesheet, parse_declarations,
-    parse_stylesheet, parse_stylesheet_with_errors,
+    parse_declarations, parse_stylesheet, parse_stylesheet_with_errors, CssParseError,
+    CssParseResult, Declaration, StyleRule, Stylesheet,
 };
 pub use selector::{
-    Combinator, ComplexSelector, CompoundSelector, SelectorList, SimpleSelector, Specificity,
-    parse_selector_list,
+    parse_selector_list, Combinator, ComplexSelector, CompoundSelector, SelectorList,
+    SimpleSelector, Specificity,
 };
-pub use tokenizer::{CssToken, tokenize};
+pub use tokenizer::{tokenize, CssToken};
 pub use value::{
     BorderStyle, BorderValue, Color, CssValue, Display, Edges, FontFamily, FontSize, FontWeight,
     GenericFont, Length, LengthUnit, Property, PropertyValue, Size, TextAlign,

@@ -126,7 +126,9 @@ impl TreeBuilder {
 
     fn insert_element(&mut self, name: &str, attributes: Vec<Attribute>) -> NodeId {
         let parent = self.current_node();
-        let id = self.document.create_element_with_attributes(name, attributes);
+        let id = self
+            .document
+            .create_element_with_attributes(name, attributes);
         let _ = self.document.append_child(parent, id);
         id
     }

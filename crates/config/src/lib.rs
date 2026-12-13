@@ -348,7 +348,10 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.code(), "ORION_CONFIG_INVALID_UA");
 
-        let err = EngineConfig::builder().max_documents(0).build().unwrap_err();
+        let err = EngineConfig::builder()
+            .max_documents(0)
+            .build()
+            .unwrap_err();
         assert_eq!(err.code(), "ORION_CONFIG_INVALID_MAX_DOCS");
     }
 

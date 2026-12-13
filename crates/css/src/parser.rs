@@ -1,7 +1,7 @@
 //! CSS stylesheet and declaration parser with error recovery.
 
-use crate::selector::{SelectorList, parse_selector_list};
-use crate::tokenizer::{CssToken, tokenize};
+use crate::selector::{parse_selector_list, SelectorList};
+use crate::tokenizer::{tokenize, CssToken};
 use crate::value::{
     BorderStyle, BorderValue, Color, CssValue, Display, Edges, FontFamily, FontSize, FontWeight,
     GenericFont, Length, LengthUnit, Property, PropertyValue, Size, TextAlign,
@@ -260,16 +260,28 @@ fn parse_property_value(property: Property, tokens: &[CssToken]) -> Option<Prope
     }
 
     match property {
-        Property::Display => parse_display(tokens).map(|v| PropertyValue::Display(CssValue::Specified(v))),
-        Property::Color => parse_color(tokens).map(|v| PropertyValue::Color(CssValue::Specified(v))),
+        Property::Display => {
+            parse_display(tokens).map(|v| PropertyValue::Display(CssValue::Specified(v)))
+        }
+        Property::Color => {
+            parse_color(tokens).map(|v| PropertyValue::Color(CssValue::Specified(v)))
+        }
         Property::BackgroundColor => {
             parse_color(tokens).map(|v| PropertyValue::BackgroundColor(CssValue::Specified(v)))
         }
         Property::Width => parse_size(tokens).map(|v| PropertyValue::Width(CssValue::Specified(v))),
-        Property::Height => parse_size(tokens).map(|v| PropertyValue::Height(CssValue::Specified(v))),
-        Property::Margin => parse_edges(tokens, true).map(|v| PropertyValue::Margin(CssValue::Specified(v))),
-        Property::Padding => parse_edges(tokens, false).map(|v| PropertyValue::Padding(CssValue::Specified(v))),
-        Property::Border => parse_border(tokens).map(|v| PropertyValue::Border(CssValue::Specified(v))),
+        Property::Height => {
+            parse_size(tokens).map(|v| PropertyValue::Height(CssValue::Specified(v)))
+        }
+        Property::Margin => {
+            parse_edges(tokens, true).map(|v| PropertyValue::Margin(CssValue::Specified(v)))
+        }
+        Property::Padding => {
+            parse_edges(tokens, false).map(|v| PropertyValue::Padding(CssValue::Specified(v)))
+        }
+        Property::Border => {
+            parse_border(tokens).map(|v| PropertyValue::Border(CssValue::Specified(v)))
+        }
         Property::FontSize => {
             parse_font_size(tokens).map(|v| PropertyValue::FontSize(CssValue::Specified(v)))
         }
@@ -534,7 +546,10 @@ fn parse_font_family(tokens: &[CssToken]) -> Option<Vec<FontFamily>> {
                     families.push(FontFamily::Named(ident.clone()));
                 }
             }
-            many if many.iter().all(|t| matches!(t, CssToken::Ident(_) | CssToken::Whitespace)) => {
+            many if many
+                .iter()
+                .all(|t| matches!(t, CssToken::Ident(_) | CssToken::Whitespace)) =>
+            {
                 let joined = many
                     .iter()
                     .filter_map(|t| match t {

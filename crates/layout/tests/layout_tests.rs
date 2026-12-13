@@ -2,8 +2,8 @@
 
 use css::parse_stylesheet;
 use html::parse_document;
-use layout::{BoxKind, Viewport, layout_document};
-use style::{StylesheetSet, compute_styles};
+use layout::{layout_document, BoxKind, Viewport};
+use style::{compute_styles, StylesheetSet};
 
 fn layout_html(html: &str, css: &str, viewport: Viewport) -> (dom::Document, layout::LayoutTree) {
     let doc = parse_document(html);
@@ -45,8 +45,12 @@ fn calculates_nested_block_width_height_margin_padding_and_border() {
     "#;
 
     let (doc, tree) = layout_html(html, css, Viewport::new(800.0, 600.0));
-    let outer = tree.find_by_dom_node(doc.get_element_by_id("outer").unwrap()).unwrap();
-    let inner = tree.find_by_dom_node(doc.get_element_by_id("inner").unwrap()).unwrap();
+    let outer = tree
+        .find_by_dom_node(doc.get_element_by_id("outer").unwrap())
+        .unwrap();
+    let inner = tree
+        .find_by_dom_node(doc.get_element_by_id("inner").unwrap())
+        .unwrap();
 
     // Outer content starts at x = 10 (margin) + 5 (border) + 20 (padding) = 35
     assert_eq!(outer.dimensions.content.x, 35.0);
@@ -88,11 +92,19 @@ fn stacks_multiple_block_siblings_in_normal_flow() {
     "#;
 
     let (doc, tree) = layout_html(html, css, Viewport::new(500.0, 500.0));
-    let a = tree.find_by_dom_node(doc.get_element_by_id("a").unwrap()).unwrap();
-    let b = tree.find_by_dom_node(doc.get_element_by_id("b").unwrap()).unwrap();
-    let c = tree.find_by_dom_node(doc.get_element_by_id("c").unwrap()).unwrap();
+    let a = tree
+        .find_by_dom_node(doc.get_element_by_id("a").unwrap())
+        .unwrap();
+    let b = tree
+        .find_by_dom_node(doc.get_element_by_id("b").unwrap())
+        .unwrap();
+    let c = tree
+        .find_by_dom_node(doc.get_element_by_id("c").unwrap())
+        .unwrap();
 
-    assert!(tree.find_by_dom_node(doc.get_element_by_id("hidden").unwrap()).is_none());
+    assert!(tree
+        .find_by_dom_node(doc.get_element_by_id("hidden").unwrap())
+        .is_none());
     assert_eq!(a.dimensions.content.y, 10.0);
     assert_eq!(b.dimensions.content.y, 60.0); // 10 + 40 + 10
     assert_eq!(c.dimensions.content.y, 110.0); // 60 + 50
@@ -117,7 +129,9 @@ fn lays_out_inline_text_with_wrapping_and_anonymous_blocks() {
     "#;
 
     let (doc, tree) = layout_html(html, css, Viewport::new(800.0, 600.0));
-    let wrap = tree.find_by_dom_node(doc.get_element_by_id("wrap").unwrap()).unwrap();
+    let wrap = tree
+        .find_by_dom_node(doc.get_element_by_id("wrap").unwrap())
+        .unwrap();
 
     // Mixed inline text + block child => anonymous block wrapper + block child
     assert_eq!(wrap.children.len(), 2);
@@ -125,7 +139,11 @@ fn lays_out_inline_text_with_wrapping_and_anonymous_blocks() {
     assert_eq!(anon.kind, BoxKind::AnonymousBlock);
 
     let text_box = tree.get(anon.children[0]).unwrap();
-    assert!(text_box.lines.len() >= 2, "expected wrapped lines, got {:?}", text_box.lines);
+    assert!(
+        text_box.lines.len() >= 2,
+        "expected wrapped lines, got {:?}",
+        text_box.lines
+    );
     assert!(anon.dimensions.content.height > 12.0);
 }
 
@@ -142,7 +160,9 @@ fn handles_empty_and_deeply_nested_elements_safely() {
     html.push_str("</body></html>");
 
     let (doc, tree) = layout_html(&html, "", Viewport::new(640.0, 480.0));
-    let leaf = tree.find_by_dom_node(doc.get_element_by_id("leaf").unwrap()).unwrap();
+    let leaf = tree
+        .find_by_dom_node(doc.get_element_by_id("leaf").unwrap())
+        .unwrap();
     assert_eq!(leaf.dimensions.content.width, 640.0);
     assert_eq!(leaf.dimensions.content.height, 0.0);
 }
@@ -165,7 +185,9 @@ fn detects_horizontal_and_vertical_overflow() {
     "#;
 
     let (doc, tree) = layout_html(html, css, Viewport::new(800.0, 600.0));
-    let bx = tree.find_by_dom_node(doc.get_element_by_id("box").unwrap()).unwrap();
+    let bx = tree
+        .find_by_dom_node(doc.get_element_by_id("box").unwrap())
+        .unwrap();
     assert!(bx.overflow_x);
     assert!(bx.overflow_y);
 }

@@ -87,10 +87,7 @@ fn traversal_and_queries_work_on_nested_tree() {
     let html = doc.create_element("html");
     let body = doc.create_element("body");
     let section = doc.create_element_with_attributes("section", vec![Attribute::new("id", "main")]);
-    let p1 = doc.create_element_with_attributes(
-        "p",
-        vec![Attribute::new("class", "card primary")],
-    );
+    let p1 = doc.create_element_with_attributes("p", vec![Attribute::new("class", "card primary")]);
     let p2 = doc.create_element_with_attributes("p", vec![Attribute::new("class", "card")]);
 
     doc.append_child(root, html).unwrap();
@@ -101,7 +98,11 @@ fn traversal_and_queries_work_on_nested_tree() {
 
     let order: Vec<_> = doc
         .descendants(html)
-        .filter_map(|id| doc.get(id).and_then(|n| n.as_element()).map(|e| e.tag_name.as_str()))
+        .filter_map(|id| {
+            doc.get(id)
+                .and_then(|n| n.as_element())
+                .map(|e| e.tag_name.as_str())
+        })
         .collect();
     assert_eq!(order, vec!["html", "body", "section", "p", "p"]);
 
@@ -129,7 +130,10 @@ fn element_attribute_helpers_handle_case_and_updates() {
     assert_eq!(el.get_attribute("data-role"), Some("navigation"));
     assert_eq!(el.attributes.len(), 1);
 
-    assert_eq!(el.remove_attribute("data-role"), Some("navigation".to_owned()));
+    assert_eq!(
+        el.remove_attribute("data-role"),
+        Some("navigation".to_owned())
+    );
     assert!(!el.has_attribute("data-role"));
     assert!(matches!(doc.get(el_id).unwrap().kind, NodeKind::Element(_)));
 }

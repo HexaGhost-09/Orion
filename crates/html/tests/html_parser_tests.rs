@@ -1,7 +1,7 @@
 //! Comprehensive tests for Orion's HTML tokenizer, entity decoder, and tree builder.
 
-use dom::{NodeKind, NodeId};
-use html::{Token, parse_document, parse_document_with_errors, parse_fragment, tokenize};
+use dom::{NodeId, NodeKind};
+use html::{parse_document, parse_document_with_errors, parse_fragment, tokenize, Token};
 
 fn tag_name(doc: &dom::Document, id: NodeId) -> Option<&str> {
     doc.get(id)
@@ -11,9 +11,14 @@ fn tag_name(doc: &dom::Document, id: NodeId) -> Option<&str> {
 
 #[test]
 fn parses_simple_html_document_with_doctype() {
-    let html = "<!DOCTYPE html><html><head><title>Orion</title></head><body><p>Hello</p></body></html>";
+    let html =
+        "<!DOCTYPE html><html><head><title>Orion</title></head><body><p>Hello</p></body></html>";
     let result = parse_document_with_errors(html);
-    assert!(result.errors.is_empty(), "unexpected errors: {:?}", result.errors);
+    assert!(
+        result.errors.is_empty(),
+        "unexpected errors: {:?}",
+        result.errors
+    );
 
     let doc = result.document;
     assert_eq!(doc.doctype().unwrap().name, "html");
@@ -61,7 +66,8 @@ fn parses_quoted_unquoted_boolean_and_duplicate_attributes() {
 
 #[test]
 fn parses_comments_and_bogus_comments() {
-    let html = "<!DOCTYPE html><!-- top --><html><body><!-- inside --><p>Text</p><?bogus?></body></html>";
+    let html =
+        "<!DOCTYPE html><!-- top --><html><body><!-- inside --><p>Text</p><?bogus?></body></html>";
     let doc = parse_document(html);
 
     let comments: Vec<&str> = doc
@@ -81,7 +87,10 @@ fn handles_void_elements_without_swallowing_siblings() {
     assert!(doc.query_selector("head link").is_some());
     assert_eq!(doc.children(doc.query_selector("img").unwrap()).len(), 0);
     assert_eq!(doc.children(doc.query_selector("input").unwrap()).len(), 0);
-    assert_eq!(doc.text_content(doc.query_selector("body span").unwrap()), "After");
+    assert_eq!(
+        doc.text_content(doc.query_selector("body span").unwrap()),
+        "After"
+    );
 }
 
 #[test]
@@ -92,7 +101,10 @@ fn recovers_from_malformed_markup_and_implicit_elements() {
     assert!(!result.errors.is_empty());
 
     let doc = result.document;
-    assert_eq!(tag_name(&doc, doc.document_element().unwrap()), Some("html"));
+    assert_eq!(
+        tag_name(&doc, doc.document_element().unwrap()),
+        Some("html")
+    );
     assert!(doc.query_selector("body").is_some());
 
     let p = doc.query_selector("p").unwrap();
@@ -101,7 +113,10 @@ fn recovers_from_malformed_markup_and_implicit_elements() {
     // <div> must not be nested inside <p>
     assert_ne!(doc.parent(div), Some(p));
     assert!(doc.query_selector("br").is_some());
-    assert_eq!(doc.text_content(doc.query_selector("span").unwrap()), "Third");
+    assert_eq!(
+        doc.text_content(doc.query_selector("span").unwrap()),
+        "Third"
+    );
 }
 
 #[test]
@@ -124,7 +139,10 @@ fn handles_raw_text_in_script_style_and_title() {
     let html = "<!DOCTYPE html><html><head><title>1 &lt; 2</title><style>a > b { color: red; }</style><script>if (a < b && c > d) {}</script></head><body><p>Ok</p></body></html>";
     let doc = parse_document(html);
 
-    assert_eq!(doc.text_content(doc.query_selector("title").unwrap()), "1 < 2");
+    assert_eq!(
+        doc.text_content(doc.query_selector("title").unwrap()),
+        "1 < 2"
+    );
     assert_eq!(
         doc.text_content(doc.query_selector("style").unwrap()),
         "a > b { color: red; }"
@@ -151,7 +169,13 @@ fn handles_empty_and_edge_case_inputs() {
     );
 
     let tokens = tokenize("<div/>text</>");
-    assert!(matches!(tokens[0], Token::StartTag { self_closing: true, .. }));
+    assert!(matches!(
+        tokens[0],
+        Token::StartTag {
+            self_closing: true,
+            ..
+        }
+    ));
     assert!(matches!(tokens[1], Token::Text(ref t) if t == "text"));
     assert!(matches!(
         unclosed_comment.nodes()[1].kind,

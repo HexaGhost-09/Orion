@@ -91,7 +91,11 @@ pub fn connect_tcp(host: &str, port: u16, timeout: Duration) -> Result<TcpStream
         .with_source(err)
     })?;
 
-    stream.set_read_timeout(Some(timeout)).map_err(OrionError::from)?;
-    stream.set_write_timeout(Some(timeout)).map_err(OrionError::from)?;
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(OrionError::from)?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .map_err(OrionError::from)?;
     Ok(stream)
 }

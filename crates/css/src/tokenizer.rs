@@ -239,7 +239,10 @@ fn read_number(input: &str, mut pos: usize) -> (f32, usize) {
         pos += 1;
     }
     if input[pos..].starts_with('.')
-        && input.as_bytes().get(pos + 1).is_some_and(u8::is_ascii_digit)
+        && input
+            .as_bytes()
+            .get(pos + 1)
+            .is_some_and(u8::is_ascii_digit)
     {
         pos += 1;
         while pos < input.len() && input.as_bytes()[pos].is_ascii_digit() {

@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use error::{ErrorKind, OrionError, Result};
-use logging::{LogLevel, log};
+use logging::{log, LogLevel};
 use url::{Scheme, Url};
 
 use crate::cache::ResponseCache;
-use crate::transport::{ReadWrite, TlsConnector, TlsPolicy, connect_tcp};
+use crate::transport::{connect_tcp, ReadWrite, TlsConnector, TlsPolicy};
 
 /// Default request timeout (10 seconds).
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -233,11 +233,7 @@ impl HttpClient {
             let _ = log(
                 LogLevel::Debug,
                 "orion::network",
-                format!(
-                    "{} {}",
-                    request.method,
-                    current_url.redacted_for_logging()
-                ),
+                format!("{} {}", request.method, current_url.redacted_for_logging()),
             );
 
             let response = self.execute_single(&current_url, request, timeout)?;
@@ -247,7 +243,10 @@ impl HttpClient {
                     return Err(OrionError::new(
                         ErrorKind::Io,
                         "ORION_NET_MISSING_LOCATION",
-                        format!("redirect status {} missing Location header", response.status),
+                        format!(
+                            "redirect status {} missing Location header",
+                            response.status
+                        ),
                     ));
                 };
 
@@ -279,12 +278,7 @@ impl HttpClient {
         }
     }
 
-    fn execute_single(
-        &self,
-        url: &Url,
-        request: &Request,
-        timeout: Duration,
-    ) -> Result<Response> {
+    fn execute_single(&self, url: &Url, request: &Request, timeout: Duration) -> Result<Response> {
         let host = url.host().ok_or_else(|| {
             OrionError::new(
                 ErrorKind::Url,
@@ -348,7 +342,9 @@ impl HttpClient {
         }
         wire.push_str("\r\n");
 
-        stream.write_all(wire.as_bytes()).map_err(OrionError::from)?;
+        stream
+            .write_all(wire.as_bytes())
+            .map_err(OrionError::from)?;
         stream.flush().map_err(OrionError::from)?;
 
         read_http_response(
@@ -499,9 +495,9 @@ fn read_http_response(
         headers.push((name.trim().to_owned(), value.trim().to_owned()));
     }
 
-    let is_chunked = headers
-        .iter()
-        .any(|(k, v)| k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked"));
+    let is_chunked = headers.iter().any(|(k, v)| {
+        k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
+    });
 
     let content_length = headers
         .iter()
@@ -598,12 +594,7 @@ fn read_chunked_body<R: BufRead>(reader: &mut R, max_bytes: usize) -> Result<Vec
                 "unexpected EOF in chunked HTTP body",
             ));
         }
-        let hex_part = size_line
-            .trim()
-            .split(';')
-            .next()
-            .unwrap_or("")
-            .trim();
+        let hex_part = size_line.trim().split(';').next().unwrap_or("").trim();
         let chunk_len = usize::from_str_radix(hex_part, 16).map_err(|_| {
             OrionError::new(
                 ErrorKind::Io,
@@ -625,7 +616,9 @@ fn read_chunked_body<R: BufRead>(reader: &mut R, max_bytes: usize) -> Result<Vec
 
         let start = body.len();
         body.resize(start + chunk_len, 0);
-        reader.read_exact(&mut body[start..]).map_err(OrionError::from)?;
+        reader
+            .read_exact(&mut body[start..])
+            .map_err(OrionError::from)?;
 
         let mut crlf = [0u8; 2];
         reader.read_exact(&mut crlf).map_err(OrionError::from)?;

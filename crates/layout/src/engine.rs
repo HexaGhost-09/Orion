@@ -47,7 +47,12 @@ struct LayoutBuilder<'a> {
 }
 
 impl LayoutBuilder<'_> {
-    fn alloc_box(&mut self, dom_node: Option<NodeId>, kind: BoxKind, style: ComputedStyle) -> LayoutNodeId {
+    fn alloc_box(
+        &mut self,
+        dom_node: Option<NodeId>,
+        kind: BoxKind,
+        style: ComputedStyle,
+    ) -> LayoutNodeId {
         let id = LayoutNodeId(self.boxes.len());
         self.boxes.push(LayoutBox {
             id,
@@ -95,8 +100,11 @@ impl LayoutBuilder<'_> {
                 }
                 NodeKind::Text(text) => {
                     if !text.trim().is_empty() || kind.is_inline_level() {
-                        let text_box =
-                            self.alloc_box(Some(child_dom), BoxKind::TextRun(text.clone()), style.clone());
+                        let text_box = self.alloc_box(
+                            Some(child_dom),
+                            BoxKind::TextRun(text.clone()),
+                            style.clone(),
+                        );
                         raw_children.push(text_box);
                     }
                 }
@@ -168,7 +176,10 @@ fn resolve_px(size: ComputedSize, containing_len: f32) -> f32 {
     }
 }
 
-fn resolve_edges(style: &ComputedStyle, containing_width: f32) -> (EdgeSizes, EdgeSizes, EdgeSizes) {
+fn resolve_edges(
+    style: &ComputedStyle,
+    containing_width: f32,
+) -> (EdgeSizes, EdgeSizes, EdgeSizes) {
     let padding = EdgeSizes {
         top: resolve_px(style.padding.top, containing_width).max(0.0),
         right: resolve_px(style.padding.right, containing_width).max(0.0),
@@ -207,9 +218,7 @@ fn layout_block(tree: &mut LayoutTree, box_id: LayoutNodeId, containing: Rect, d
 
     let horizontal_chrome = border.horizontal() + padding.horizontal();
     let content_width = match style.width {
-        ComputedSize::Auto => {
-            (containing.width - margin.horizontal() - horizontal_chrome).max(0.0)
-        }
+        ComputedSize::Auto => (containing.width - margin.horizontal() - horizontal_chrome).max(0.0),
         ComputedSize::Px(w) => w.max(0.0),
         ComputedSize::Percent(p) => ((p / 100.0) * containing.width).max(0.0),
     };
@@ -277,7 +286,8 @@ fn layout_block_children(
     let mut max_right = containing.x;
 
     for &child_id in children {
-        let child_containing = Rect::new(containing.x, cursor_y, containing.width, containing.height);
+        let child_containing =
+            Rect::new(containing.x, cursor_y, containing.width, containing.height);
         layout_block(tree, child_id, child_containing, depth + 1);
 
         let margin_box = tree.boxes[child_id.0].dimensions.margin_box();
@@ -355,7 +365,8 @@ fn layout_inline_children(
                     ComputedSize::Px(w) => w.max(0.0),
                     ComputedSize::Percent(p) => ((p / 100.0) * containing.width).max(0.0),
                 };
-                let outer_w = inner_w + margin.horizontal() + border.horizontal() + padding.horizontal();
+                let outer_w =
+                    inner_w + margin.horizontal() + border.horizontal() + padding.horizontal();
                 if cursor_x > containing.x && cursor_x + outer_w > containing.right() {
                     cursor_x = containing.x;
                     cursor_y += current_line_height;
@@ -382,7 +393,12 @@ fn layout_inline_children(
                 let (inner_h, inner_right) = layout_inline_children(
                     tree,
                     &grand_children,
-                    Rect::new(start_x, start_y, (containing.right() - start_x).max(0.0), 0.0),
+                    Rect::new(
+                        start_x,
+                        start_y,
+                        (containing.right() - start_x).max(0.0),
+                        0.0,
+                    ),
                     &inline_style,
                     depth + 1,
                 );
@@ -395,8 +411,7 @@ fn layout_inline_children(
                 bx.dimensions.content = Rect::new(start_x, start_y, inner_w, inner_h);
 
                 cursor_x = inner_right + padding.right + border.right + margin.right;
-                current_line_height =
-                    current_line_height.max(bx.dimensions.margin_box().height);
+                current_line_height = current_line_height.max(bx.dimensions.margin_box().height);
                 max_right = max_right.max(bx.dimensions.margin_box().right());
             }
             BoxKind::BlockNode | BoxKind::AnonymousBlock => {}

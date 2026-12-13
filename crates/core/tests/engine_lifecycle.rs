@@ -47,22 +47,19 @@ fn full_engine_lifecycle_and_diagnostics() {
     assert_eq!(diag.state, EngineState::Running);
     assert_eq!(diag.active_documents, 1);
     assert_eq!(diag.max_documents, 4);
-    assert!(
-        diag.subsystems
-            .iter()
-            .any(|s| s.name == "platform" && s.status == SubsystemStatus::Running)
-    );
+    assert!(diag
+        .subsystems
+        .iter()
+        .any(|s| s.name == "platform" && s.status == SubsystemStatus::Running));
 
     engine.shutdown().unwrap();
     assert_eq!(engine.state(), EngineState::Shutdown);
 
     let post_shutdown_diag = engine.diagnostics();
-    assert!(
-        post_shutdown_diag
-            .subsystems
-            .iter()
-            .any(|s| s.name == "platform" && s.status == SubsystemStatus::Stopped)
-    );
+    assert!(post_shutdown_diag
+        .subsystems
+        .iter()
+        .any(|s| s.name == "platform" && s.status == SubsystemStatus::Stopped));
 
     let err = engine.parse_url("https://example.com").unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Lifecycle);

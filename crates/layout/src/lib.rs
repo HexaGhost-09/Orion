@@ -26,5 +26,8 @@ pub mod tree;
 
 pub use box_model::{Dimensions, EdgeSizes, Rect, Viewport};
 pub use engine::layout_document;
-pub use text::{GLYPH_ADVANCE_FACTOR, LINE_HEIGHT_FACTOR, TextLine, layout_text_lines, line_height, measure_text_width};
+pub use text::{
+    layout_text_lines, line_height, measure_text_width, TextLine, GLYPH_ADVANCE_FACTOR,
+    LINE_HEIGHT_FACTOR,
+};
 pub use tree::{BoxKind, FormattingContext, LayoutBox, LayoutNodeId, LayoutTree};

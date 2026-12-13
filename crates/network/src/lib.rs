@@ -22,8 +22,8 @@ pub mod transport;
 
 pub use cache::{CacheEntry, MemoryCache, ResponseCache};
 pub use http::{
-    DEFAULT_MAX_HEADER_BYTES, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT, HttpClient,
-    HttpClientConfig, Method, RedirectPolicy, Request, Response,
+    HttpClient, HttpClientConfig, Method, RedirectPolicy, Request, Response,
+    DEFAULT_MAX_HEADER_BYTES, DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT,
 };
 pub use loader::{LoadedResource, ResourceKind, ResourceLoader};
 pub use transport::{ReadWrite, TlsConnector, TlsPolicy};

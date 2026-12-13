@@ -1180,31 +1180,33 @@ impl<'a> Tokenizer<'a> {
                     }
                 },
 
-                TokenizerState::BetweenDoctypePublicAndSystemIdentifiers => match self.next_char() {
-                    Some(ch) if is_html_whitespace(ch) => {}
-                    Some('>') => {
-                        self.state = TokenizerState::Data;
-                        return self.emit_current_doctype();
-                    }
-                    Some('"') => {
-                        if let Some(dt) = &mut self.current_doctype {
-                            dt.system_id = Some(String::new());
+                TokenizerState::BetweenDoctypePublicAndSystemIdentifiers => {
+                    match self.next_char() {
+                        Some(ch) if is_html_whitespace(ch) => {}
+                        Some('>') => {
+                            self.state = TokenizerState::Data;
+                            return self.emit_current_doctype();
                         }
-                        self.state = TokenizerState::DoctypeSystemIdentifierDoubleQuoted;
-                    }
-                    Some('\'') => {
-                        if let Some(dt) = &mut self.current_doctype {
-                            dt.system_id = Some(String::new());
+                        Some('"') => {
+                            if let Some(dt) = &mut self.current_doctype {
+                                dt.system_id = Some(String::new());
+                            }
+                            self.state = TokenizerState::DoctypeSystemIdentifierDoubleQuoted;
                         }
-                        self.state = TokenizerState::DoctypeSystemIdentifierSingleQuoted;
-                    }
-                    _ => {
-                        if let Some(dt) = &mut self.current_doctype {
-                            dt.force_quirks = true;
+                        Some('\'') => {
+                            if let Some(dt) = &mut self.current_doctype {
+                                dt.system_id = Some(String::new());
+                            }
+                            self.state = TokenizerState::DoctypeSystemIdentifierSingleQuoted;
                         }
-                        self.state = TokenizerState::BogusDoctype;
+                        _ => {
+                            if let Some(dt) = &mut self.current_doctype {
+                                dt.force_quirks = true;
+                            }
+                            self.state = TokenizerState::BogusDoctype;
+                        }
                     }
-                },
+                }
 
                 TokenizerState::AfterDoctypeSystemKeyword => match self.next_char() {
                     Some(ch) if is_html_whitespace(ch) => {

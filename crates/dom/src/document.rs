@@ -140,10 +140,7 @@ impl Document {
             ));
         }
 
-        if !matches!(
-            parent_node.kind,
-            NodeKind::Document | NodeKind::Element(_)
-        ) {
+        if !matches!(parent_node.kind, NodeKind::Document | NodeKind::Element(_)) {
             return Err(OrionError::new(
                 ErrorKind::Internal,
                 "ORION_DOM_INVALID_PARENT_KIND",

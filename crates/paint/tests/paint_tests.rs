@@ -1,11 +1,11 @@
 //! Tests for display list generation, painting order, backgrounds, borders,
 //! clipping, viewport dimensions, and SoftwareBackend execution.
 
-use css::{Color, parse_stylesheet};
+use css::{parse_stylesheet, Color};
 use html::parse_document;
-use layout::{Viewport, layout_document};
-use paint::{DisplayCommand, RenderBackend, SoftwareBackend, build_display_list};
-use style::{StylesheetSet, compute_styles};
+use layout::{layout_document, Viewport};
+use paint::{build_display_list, DisplayCommand, RenderBackend, SoftwareBackend};
+use style::{compute_styles, StylesheetSet};
 
 fn render_pipeline(
     html: &str,
@@ -48,7 +48,10 @@ fn generates_display_list_in_painting_order() {
     let (list, buffer, backend) = render_pipeline(html, css, Viewport::new(200.0, 100.0));
     let cmds = list.commands();
 
-    assert!(matches!(cmds.first(), Some(DisplayCommand::PushClip { .. })));
+    assert!(matches!(
+        cmds.first(),
+        Some(DisplayCommand::PushClip { .. })
+    ));
     assert!(matches!(cmds.last(), Some(DisplayCommand::PopClip)));
 
     let bg_idx = cmds
@@ -117,7 +120,11 @@ fn clips_overflowing_child_to_parent_bounds() {
 
 #[test]
 fn respects_viewport_dimensions_and_rejects_invalid_viewport() {
-    let (_, buffer, _) = render_pipeline("<!DOCTYPE html><html><body></body></html>", "", Viewport::new(320.0, 240.0));
+    let (_, buffer, _) = render_pipeline(
+        "<!DOCTYPE html><html><body></body></html>",
+        "",
+        Viewport::new(320.0, 240.0),
+    );
     assert_eq!(buffer.width, 320);
     assert_eq!(buffer.height, 240);
     assert_eq!(buffer.pixel(319, 239), Some(Color::WHITE));
@@ -125,5 +132,7 @@ fn respects_viewport_dimensions_and_rejects_invalid_viewport() {
 
     let mut backend = SoftwareBackend::new();
     let empty_list = paint::DisplayList::new();
-    assert!(backend.render(&empty_list, Viewport::new(-10.0, 100.0)).is_err());
+    assert!(backend
+        .render(&empty_list, Viewport::new(-10.0, 100.0))
+        .is_err());
 }

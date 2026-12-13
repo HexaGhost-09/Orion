@@ -7,6 +7,6 @@ pub mod cascade;
 pub mod computed;
 pub mod matching;
 
-pub use cascade::{Origin, StyleMap, StylesheetSet, compute_styles};
+pub use cascade::{compute_styles, Origin, StyleMap, StylesheetSet};
 pub use computed::{ComputedBorder, ComputedSize, ComputedStyle, INITIAL_FONT_SIZE_PX};
 pub use matching::{matches_compound, matches_selector, matches_selector_list};

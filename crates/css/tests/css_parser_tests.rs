@@ -2,9 +2,9 @@
 //! and invalid declaration recovery.
 
 use css::{
-    BorderStyle, Color, Combinator, CssValue, Display, Edges, FontFamily, FontSize, FontWeight,
-    GenericFont, Length, Property, PropertyValue, SimpleSelector, Size, Specificity, TextAlign,
-    parse_declarations, parse_stylesheet, parse_stylesheet_with_errors,
+    parse_declarations, parse_stylesheet, parse_stylesheet_with_errors, BorderStyle, Color,
+    Combinator, CssValue, Display, Edges, FontFamily, FontSize, FontWeight, GenericFont, Length,
+    Property, PropertyValue, SimpleSelector, Size, Specificity, TextAlign,
 };
 
 #[test]
@@ -32,7 +32,11 @@ fn parses_stylesheet_rules_comments_and_selectors() {
     "#;
 
     let result = parse_stylesheet_with_errors(css);
-    assert!(result.errors.is_empty(), "unexpected errors: {:?}", result.errors);
+    assert!(
+        result.errors.is_empty(),
+        "unexpected errors: {:?}",
+        result.errors
+    );
     assert_eq!(result.stylesheet.rules.len(), 2);
 
     let rule0 = &result.stylesheet.rules[0];
@@ -41,7 +45,10 @@ fn parses_stylesheet_rules_comments_and_selectors() {
         rule0.selectors.selectors[0].head.parts,
         vec![SimpleSelector::Universal]
     );
-    assert_eq!(rule0.selectors.selectors[0].specificity(), Specificity::ZERO);
+    assert_eq!(
+        rule0.selectors.selectors[0].specificity(),
+        Specificity::ZERO
+    );
 
     let rule1 = &result.stylesheet.rules[1];
     assert_eq!(rule1.selectors.selectors.len(), 2);
@@ -50,7 +57,10 @@ fn parses_stylesheet_rules_comments_and_selectors() {
         rule1.selectors.selectors[0].specificity(),
         Specificity::new(1, 1, 2)
     );
-    assert_eq!(rule1.selectors.selectors[1].rest[0].0, Combinator::Descendant);
+    assert_eq!(
+        rule1.selectors.selectors[1].rest[0].0,
+        Combinator::Descendant
+    );
     assert_eq!(
         rule1.selectors.selectors[1].specificity(),
         Specificity::new(0, 1, 2)

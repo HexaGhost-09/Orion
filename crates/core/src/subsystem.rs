@@ -188,7 +188,10 @@ mod tests {
                     "intentional init failure",
                 ));
             }
-            self.events.lock().unwrap().push(format!("init:{}", self.name));
+            self.events
+                .lock()
+                .unwrap()
+                .push(format!("init:{}", self.name));
             Ok(())
         }
 
@@ -256,6 +259,9 @@ mod tests {
             .unwrap();
 
         assert!(registry.initialize_all().is_err());
-        assert_eq!(*events.lock().unwrap(), vec!["init:alpha", "shutdown:alpha"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["init:alpha", "shutdown:alpha"]
+        );
     }
 }

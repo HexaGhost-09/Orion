@@ -1,9 +1,9 @@
 //! Tests for selector matching, specificity ordering, cascade, inheritance,
 //! initial values, and computed styles.
 
-use css::{BorderStyle, Color, Display, FontWeight, TextAlign, parse_stylesheet};
+use css::{parse_stylesheet, BorderStyle, Color, Display, FontWeight, TextAlign};
 use html::parse_document;
-use style::{ComputedSize, StylesheetSet, compute_styles};
+use style::{compute_styles, ComputedSize, StylesheetSet};
 
 #[test]
 fn applies_specificity_and_source_order_cascade() {

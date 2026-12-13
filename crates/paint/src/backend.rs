@@ -72,7 +72,8 @@ impl PixelBuffer {
 
         let src_a = f32::from(color.a) / 255.0;
         let inv_a = 1.0 - src_a;
-        self.data[idx] = (f32::from(color.r) * src_a + f32::from(self.data[idx]) * inv_a).round() as u8;
+        self.data[idx] =
+            (f32::from(color.r) * src_a + f32::from(self.data[idx]) * inv_a).round() as u8;
         self.data[idx + 1] =
             (f32::from(color.g) * src_a + f32::from(self.data[idx + 1]) * inv_a).round() as u8;
         self.data[idx + 2] =

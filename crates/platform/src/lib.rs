@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::thread;
 
 use error::{ErrorKind, OrionError, Result};
-use logging::{LogLevel, log};
+use logging::{log, LogLevel};
 
 /// Supported target operating systems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -137,11 +137,7 @@ impl PlatformPaths {
     }
 
     /// Resolves platform directories using an explicit OS and environment lookup.
-    pub fn resolve_with<F>(
-        app_name: &str,
-        os: OperatingSystem,
-        mut lookup: F,
-    ) -> Result<Self>
+    pub fn resolve_with<F>(app_name: &str, os: OperatingSystem, mut lookup: F) -> Result<Self>
     where
         F: FnMut(&str) -> Option<String>,
     {
@@ -239,14 +235,13 @@ mod tests {
 
     #[test]
     fn resolves_windows_paths_from_env() {
-        let paths = PlatformPaths::resolve_with("Orion", OperatingSystem::Windows, |key| {
-            match key {
+        let paths =
+            PlatformPaths::resolve_with("Orion", OperatingSystem::Windows, |key| match key {
                 "LOCALAPPDATA" => Some("C:\\Users\\Test\\AppData\\Local".to_owned()),
                 "APPDATA" => Some("C:\\Users\\Test\\AppData\\Roaming".to_owned()),
                 _ => None,
-            }
-        })
-        .unwrap();
+            })
+            .unwrap();
 
         assert_eq!(
             paths.data_dir,

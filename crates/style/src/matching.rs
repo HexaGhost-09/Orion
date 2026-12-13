@@ -1,6 +1,8 @@
 //! DOM selector matching for parsed CSS selectors.
 
-use css::{Combinator, ComplexSelector, CompoundSelector, SelectorList, SimpleSelector, Specificity};
+use css::{
+    Combinator, ComplexSelector, CompoundSelector, SelectorList, SimpleSelector, Specificity,
+};
 use dom::{Document, ElementData, Node, NodeId};
 
 /// Returns `true` if `el` matches every simple selector in `compound`.

@@ -25,7 +25,5 @@ pub mod entities;
 pub mod tokenizer;
 pub mod tree_builder;
 
-pub use tokenizer::{ParseError, Token, Tokenizer, TokenizerState, tokenize};
-pub use tree_builder::{
-    ParseResult, parse_document, parse_document_with_errors, parse_fragment,
-};
+pub use tokenizer::{tokenize, ParseError, Token, Tokenizer, TokenizerState};
+pub use tree_builder::{parse_document, parse_document_with_errors, parse_fragment, ParseResult};

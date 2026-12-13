@@ -131,14 +131,18 @@ impl ComputedStyle {
             }
             PropertyValue::Width(v) => {
                 self.width = match v {
-                    CssValue::Specified(s) => resolve_size(*s, self.font_size_px, root_font_size_px),
+                    CssValue::Specified(s) => {
+                        resolve_size(*s, self.font_size_px, root_font_size_px)
+                    }
                     CssValue::Inherit => parent_or_initial.width,
                     CssValue::Initial => initial.width,
                 };
             }
             PropertyValue::Height(v) => {
                 self.height = match v {
-                    CssValue::Specified(s) => resolve_size(*s, self.font_size_px, root_font_size_px),
+                    CssValue::Specified(s) => {
+                        resolve_size(*s, self.font_size_px, root_font_size_px)
+                    }
                     CssValue::Inherit => parent_or_initial.height,
                     CssValue::Initial => initial.height,
                 };
