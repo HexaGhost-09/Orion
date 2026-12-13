@@ -9,14 +9,22 @@ pub struct LayerId(pub u64);
 
 /// Axis-aligned compositor-space rectangle.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Rect { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
 
 impl Rect {
     #[must_use]
     pub fn is_valid(self) -> bool {
-        self.x.is_finite() && self.y.is_finite()
-            && self.width.is_finite() && self.height.is_finite()
-            && self.width >= 0.0 && self.height >= 0.0
+        self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+            && self.width >= 0.0
+            && self.height >= 0.0
     }
 }
 
@@ -36,11 +44,16 @@ pub struct DamageRect(pub Rect);
 
 /// Ordered scene snapshot submitted to a compositor backend.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct CompositorScene { layers: Vec<Layer>, damage: Vec<DamageRect> }
+pub struct CompositorScene {
+    layers: Vec<Layer>,
+    damage: Vec<DamageRect>,
+}
 
 impl CompositorScene {
     pub fn add_layer(&mut self, layer: Layer) -> Result<(), SceneError> {
-        if !layer.bounds.is_valid() { return Err(SceneError::InvalidBounds); }
+        if !layer.bounds.is_valid() {
+            return Err(SceneError::InvalidBounds);
+        }
         if !layer.opacity.is_finite() || !(0.0..=1.0).contains(&layer.opacity) {
             return Err(SceneError::InvalidOpacity);
         }
@@ -53,23 +66,35 @@ impl CompositorScene {
     }
 
     pub fn add_damage(&mut self, damage: DamageRect) -> Result<(), SceneError> {
-        if !damage.0.is_valid() { return Err(SceneError::InvalidBounds); }
+        if !damage.0.is_valid() {
+            return Err(SceneError::InvalidBounds);
+        }
         self.damage.push(damage);
         Ok(())
     }
 
     #[must_use]
-    pub fn layers(&self) -> &[Layer] { &self.layers }
+    pub fn layers(&self) -> &[Layer] {
+        &self.layers
+    }
 
     #[must_use]
-    pub fn damage(&self) -> &[DamageRect] { &self.damage }
+    pub fn damage(&self) -> &[DamageRect] {
+        &self.damage
+    }
 
-    pub fn clear_damage(&mut self) { self.damage.clear(); }
+    pub fn clear_damage(&mut self) {
+        self.damage.clear();
+    }
 }
 
 /// Validation failures for a compositor scene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SceneError { InvalidBounds, InvalidOpacity, DuplicateLayer }
+pub enum SceneError {
+    InvalidBounds,
+    InvalidOpacity,
+    DuplicateLayer,
+}
 
 #[cfg(test)]
 mod tests {
@@ -79,10 +104,20 @@ mod tests {
     fn layers_are_kept_in_stable_paint_order() {
         let mut scene = CompositorScene::default();
         for (id, z_index) in [(LayerId(2), 2), (LayerId(1), 1)] {
-            scene.add_layer(Layer {
-                id, bounds: Rect { x: 0.0, y: 0.0, width: 10.0, height: 10.0 },
-                z_index, opacity: 1.0, visible: true,
-            }).unwrap();
+            scene
+                .add_layer(Layer {
+                    id,
+                    bounds: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 10.0,
+                        height: 10.0,
+                    },
+                    z_index,
+                    opacity: 1.0,
+                    visible: true,
+                })
+                .unwrap();
         }
         assert_eq!(scene.layers()[0].id, LayerId(1));
     }

@@ -27,11 +27,18 @@ pub struct ImageResource {
 
 /// Image resource lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResourceState { Pending, Ready, Failed, Released }
+pub enum ResourceState {
+    Pending,
+    Ready,
+    Failed,
+    Released,
+}
 
 /// Bounded SVG source container. Parsing and rendering remain deferred.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SvgSource { source: String }
+pub struct SvgSource {
+    source: String,
+}
 
 impl SvgSource {
     pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
@@ -48,7 +55,9 @@ impl SvgSource {
     }
 
     #[must_use]
-    pub fn as_str(&self) -> &str { &self.source }
+    pub fn as_str(&self) -> &str {
+        &self.source
+    }
 }
 
 /// Backend-independent Canvas 2D command vocabulary.
@@ -56,14 +65,35 @@ impl SvgSource {
 pub enum CanvasCommand {
     Save,
     Restore,
-    ClearRect { x: f32, y: f32, width: f32, height: f32 },
-    FillRect { x: f32, y: f32, width: f32, height: f32, color: [u8; 4] },
-    StrokeRect { x: f32, y: f32, width: f32, height: f32, color: [u8; 4], line_width: f32 },
+    ClearRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    FillRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        color: [u8; 4],
+    },
+    StrokeRect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        color: [u8; 4],
+        line_width: f32,
+    },
 }
 
 /// Media resource kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MediaKind { Audio, Video }
+pub enum MediaKind {
+    Audio,
+    Video,
+}
 
 /// Host-neutral media source metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,7 +106,10 @@ pub struct MediaSource {
 
 /// Validation errors for graphics descriptors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GraphicsError { ResourceTooLarge, InvalidSvgRoot }
+pub enum GraphicsError {
+    ResourceTooLarge,
+    InvalidSvgRoot,
+}
 
 impl fmt::Display for GraphicsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -86,6 +119,7 @@ impl fmt::Display for GraphicsError {
         }
     }
 }
+
 impl std::error::Error for GraphicsError {}
 
 #[cfg(test)]
@@ -94,13 +128,20 @@ mod tests {
 
     #[test]
     fn svg_source_rejects_unrecognized_content() {
-        assert_eq!(SvgSource::new("<html/>".to_owned()), Err(GraphicsError::InvalidSvgRoot));
+        assert_eq!(
+            SvgSource::new("<html/>".to_owned()),
+            Err(GraphicsError::InvalidSvgRoot)
+        );
     }
 
     #[test]
     fn canvas_commands_are_backend_independent_data() {
         let command = CanvasCommand::FillRect {
-            x: 1.0, y: 2.0, width: 3.0, height: 4.0, color: [1, 2, 3, 255],
+            x: 1.0,
+            y: 2.0,
+            width: 3.0,
+            height: 4.0,
+            color: [1, 2, 3, 255],
         };
         assert!(matches!(command, CanvasCommand::FillRect { .. }));
     }

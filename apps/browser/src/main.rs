@@ -16,7 +16,11 @@ fn run() -> Result<()> {
     let rendered = engine.render_html(html, Viewport::new(800.0, 600.0))?;
 
     println!("{}", engine.diagnostics());
-    println!("Parsed URL: {} (origin={:?})", sample_url, sample_url.origin());
+    println!(
+        "Parsed URL: {} (origin={:?})",
+        sample_url,
+        sample_url.origin()
+    );
     println!(
         "Rendered frame: {}x{}, {} display commands, {} recorded text runs",
         rendered.pixels.width,
