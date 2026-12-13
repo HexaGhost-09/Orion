@@ -1,0 +1,17 @@
+[package]
+name = "embed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Public host-facing embedding API for the Orion engine"
+
+[dependencies]
+config = { path = "../config" }
+core_engine = { package = "core", path = "../core" }
+error = { path = "../error" }
+layout = { path = "../layout" }
+url = { path = "../url" }
+
+[lints]
+workspace = true
