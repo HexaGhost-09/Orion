@@ -8,14 +8,16 @@ description = "Core lifecycle and subsystem coordination for Orion"
 
 [dependencies]
 config = { path = "../config" }
+css = { path = "../css" }
 dom = { path = "../dom" }
 error = { path = "../error" }
-logging = { path = "../logging" }
-platform = { path = "../platform" }
-url = { path = "../url" }
-
-[dev-dependencies]
 html = { path = "../html" }
+layout = { path = "../layout" }
+logging = { path = "../logging" }
+paint = { path = "../paint" }
+platform = { path = "../platform" }
+style = { path = "../style" }
+url = { path = "../url" }
 
 [lints]
 workspace = true

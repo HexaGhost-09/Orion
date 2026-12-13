@@ -6,12 +6,14 @@ use std::time::Instant;
 use config::EngineConfig;
 use dom::Document;
 use error::{ErrorKind, OrionError, Result};
+use layout::Viewport;
 use logging::{set_global_logger, LogLevel, LogRecord, Logger};
 use platform::{initialize_platform, PlatformInfo};
 use url::Url;
 
 use crate::diagnostics::{EngineDiagnostics, SubsystemSnapshot};
 use crate::lifecycle::EngineState;
+use crate::render::{render_html_with_options, RenderOptions, RenderedDocument};
 use crate::subsystem::{Subsystem, SubsystemRegistry};
 
 static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
@@ -81,9 +83,10 @@ impl EngineBuilder {
 
 /// Initialized Orion engine instance.
 ///
-/// This foundation milestone coordinates configuration, logging, platform
-/// abstraction, document creation limits, and explicit subsystem lifecycle.
-/// Networking, script execution, layout, and rendering are not implemented yet.
+/// Coordinates configuration, logging, platform abstraction, document creation
+/// limits, explicit subsystem lifecycle, and the integrated HTML/CSS/layout/paint
+/// rendering pipeline. Script execution, GPU rendering, and glyph rasterization
+/// remain future milestones.
 #[derive(Debug)]
 pub struct Engine {
     id: EngineId,
@@ -213,6 +216,33 @@ impl Engine {
     pub fn parse_url(&self, input: &str) -> Result<Url> {
         self.state.require_running("parse_url")?;
         Url::parse(input)
+    }
+
+    /// Renders an HTML document through the integrated DOM, CSS, style, layout,
+    /// and software paint pipeline while the engine is running.
+    pub fn render_html(&self, html: &str, viewport: Viewport) -> Result<RenderedDocument> {
+        self.render_html_with_options(html, &RenderOptions::with_viewport(viewport))
+    }
+
+    /// Renders an HTML document with custom [`RenderOptions`] while the engine is running.
+    pub fn render_html_with_options(
+        &self,
+        html: &str,
+        options: &RenderOptions,
+    ) -> Result<RenderedDocument> {
+        self.state.require_running("render_html")?;
+        let rendered = render_html_with_options(html, options)?;
+        let _ = self.logger.log(
+            LogLevel::Debug,
+            "orion::core",
+            format!(
+                "rendered document ({}x{}, {} commands)",
+                rendered.pixels.width,
+                rendered.pixels.height,
+                rendered.display_list.len()
+            ),
+        );
+        Ok(rendered)
     }
 
     /// Captures a point-in-time [`EngineDiagnostics`] snapshot.
