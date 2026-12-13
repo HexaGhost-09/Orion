@@ -17,6 +17,41 @@ Do not publish exploit details in public issues. Use GitHub private vulnerabilit
 - Track and update third-party dependencies.
 - Add fuzzing and security regression tests as parsers mature.
 
+## 1.0 security review requirements
+
+Before a stable release, maintainers must complete and record a security review covering:
+
+- Threat modelling for hostile HTML, CSS, scripts, network responses, images, fonts,
+  media, storage, IPC, and embedder-provided callbacks.
+- Trust boundaries, process privileges, sandbox enforcement, origin/site isolation,
+  and capability restrictions on every platform claimed as production-supported.
+- Input validation, parser/decoder resource limits, IPC message validation, and safe
+  failure behavior under malformed or oversized input.
+- Fuzzing coverage for security-sensitive parsers, decoders, URL handling, and IPC
+  boundaries, with crashes triaged and regression tests added.
+- Third-party dependency vulnerabilities, license obligations, maintenance health,
+  and software supply-chain risks.
+- Review of security-sensitive changes by a maintainer other than the author where
+  project staffing permits, with findings and remediation recorded.
+
+Critical and high-severity findings must be fixed and verified before release.
+Remaining findings require a written impact assessment and explicit maintainer risk
+acceptance. A review must not be described as an external audit unless an independent
+external audit actually occurred.
+
+## Incident response
+
+For a confirmed vulnerability, maintainers should assess impact and affected release
+versions, prepare and test a fix, coordinate disclosure with the reporter, publish a
+security advisory when appropriate, and release patched versions. Security fixes
+must be prioritized over ordinary feature work. Do not disclose exploit details
+before a fix or coordinated disclosure decision.
+
 ## Supported versions
 
-There are currently no production-supported Orion releases. Security fixes and supported-version policy will be defined before a stable release.
+There are currently no production-supported Orion releases. The supported-version
+window and security-fix policy must be published with the first stable release.
+Until then, all builds are experimental and carry no production security guarantee.
+
+See [the 1.0 release checklist](docs/RELEASE-CHECKLIST.md) for the release evidence
+required.
