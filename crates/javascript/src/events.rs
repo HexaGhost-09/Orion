@@ -74,41 +74,74 @@ pub(crate) fn build_js_event(
     event_rc: Rc<RefCell<DomEvent>>,
     context: &mut Context,
 ) -> JsObject {
-    let type_state = event_rc.clone();
+    let Some((sym, event_id)) = with_host_state(runtime_id, |host| {
+        let id = host.register_event_object(event_rc);
+        (host.event_id_symbol(), id)
+    }) else {
+        return ObjectInitializer::new(context).build();
+    };
+
     let type_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        Ok(js_string!(type_state.borrow().event_type.clone()).into())
+        let event_type = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .map(|ev| ev.borrow().event_type.clone())
+        })
+        .flatten()
+        .unwrap_or_default();
+        Ok(js_string!(event_type).into())
     })
     .to_js_function(context.realm());
 
-    let bubbles_state = event_rc.clone();
     let bubbles_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        Ok(JsValue::from(bubbles_state.borrow().bubbles))
+        let bubbles = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .map(|ev| ev.borrow().bubbles)
+        })
+        .flatten()
+        .unwrap_or(false);
+        Ok(JsValue::from(bubbles))
     })
     .to_js_function(context.realm());
 
-    let cancelable_state = event_rc.clone();
     let cancelable_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        Ok(JsValue::from(cancelable_state.borrow().cancelable))
+        let cancelable = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .map(|ev| ev.borrow().cancelable)
+        })
+        .flatten()
+        .unwrap_or(false);
+        Ok(JsValue::from(cancelable))
     })
     .to_js_function(context.realm());
 
-    let default_prevented_state = event_rc.clone();
     let default_prevented_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        Ok(JsValue::from(
-            default_prevented_state.borrow().default_prevented,
-        ))
+        let prevented = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .map(|ev| ev.borrow().default_prevented)
+        })
+        .flatten()
+        .unwrap_or(false);
+        Ok(JsValue::from(prevented))
     })
     .to_js_function(context.realm());
 
-    let phase_state = event_rc.clone();
     let phase_getter = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        Ok(JsValue::from(phase_state.borrow().event_phase as u8))
+        let phase = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .map(|ev| ev.borrow().event_phase as u8)
+        })
+        .flatten()
+        .unwrap_or(0);
+        Ok(JsValue::from(phase))
     })
     .to_js_function(context.realm());
 
-    let target_state = event_rc.clone();
     let target_getter = NativeFunction::from_copy_closure(move |_this, _args, ctx| {
-        let target = target_state.borrow().target;
+        let target = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .and_then(|ev| ev.borrow().target)
+        })
+        .flatten();
         match target {
             Some(t) => Ok(target_to_js_value(runtime_id, t, ctx)),
             None => Ok(JsValue::null()),
@@ -116,9 +149,12 @@ pub(crate) fn build_js_event(
     })
     .to_js_function(context.realm());
 
-    let current_target_state = event_rc.clone();
     let current_target_getter = NativeFunction::from_copy_closure(move |_this, _args, ctx| {
-        let current = current_target_state.borrow().current_target;
+        let current = with_host_state(runtime_id, |host| {
+            host.get_event_object(event_id)
+                .and_then(|ev| ev.borrow().current_target)
+        })
+        .flatten();
         match current {
             Some(t) => Ok(target_to_js_value(runtime_id, t, ctx)),
             None => Ok(JsValue::null()),
@@ -126,21 +162,30 @@ pub(crate) fn build_js_event(
     })
     .to_js_function(context.realm());
 
-    let prevent_state = event_rc.clone();
     let prevent_default_fn = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        prevent_state.borrow_mut().prevent_default();
+        with_host_state(runtime_id, |host| {
+            if let Some(ev) = host.get_event_object(event_id) {
+                ev.borrow_mut().prevent_default();
+            }
+        });
         Ok(JsValue::undefined())
     });
 
-    let stop_prop_state = event_rc.clone();
     let stop_propagation_fn = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        stop_prop_state.borrow_mut().stop_propagation();
+        with_host_state(runtime_id, |host| {
+            if let Some(ev) = host.get_event_object(event_id) {
+                ev.borrow_mut().stop_propagation();
+            }
+        });
         Ok(JsValue::undefined())
     });
 
-    let stop_imm_state = event_rc.clone();
     let stop_immediate_fn = NativeFunction::from_copy_closure(move |_this, _args, _ctx| {
-        stop_imm_state.borrow_mut().stop_immediate_propagation();
+        with_host_state(runtime_id, |host| {
+            if let Some(ev) = host.get_event_object(event_id) {
+                ev.borrow_mut().stop_immediate_propagation();
+            }
+        });
         Ok(JsValue::undefined())
     });
 
@@ -192,13 +237,7 @@ pub(crate) fn build_js_event(
         .function(stop_immediate_fn, js_string!("stopImmediatePropagation"), 0)
         .build();
 
-    if let Some((sym, id)) = with_host_state(runtime_id, |host| {
-        let id = host.register_event_object(event_rc);
-        (host.event_id_symbol(), id)
-    }) {
-        let _ = event_obj.set(sym, JsValue::from(id as f64), false, context);
-    }
-
+    let _ = event_obj.set(sym, JsValue::from(event_id as f64), false, context);
     event_obj
 }
 
@@ -290,11 +329,7 @@ pub(crate) fn attach_event_target_methods(
         if callback_val.is_null_or_undefined() {
             return Ok(JsValue::undefined());
         }
-        let Some(callback_obj) = callback_val
-            .as_object()
-            .filter(|o| o.is_callable())
-            .cloned()
-        else {
+        let Some(callback_obj) = callback_val.as_object().filter(|o| o.is_callable()) else {
             return Err(JsNativeError::typ()
                 .with_message("Event listener callback must be a function")
                 .into());
@@ -328,7 +363,7 @@ pub(crate) fn attach_event_target_methods(
 
         with_host_state(runtime_id, |host| {
             host.events_mut()
-                .remove_listener(target_id, &event_type, callback_obj, capture);
+                .remove_listener(target_id, &event_type, &callback_obj, capture);
         });
         Ok(JsValue::undefined())
     })
