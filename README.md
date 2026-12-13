@@ -1,5 +1,6 @@
 # Orion Engine
 
+[![CI](https://github.com/HexaGhost-09/Orion/actions/workflows/ci.yml/badge.svg)](https://github.com/HexaGhost-09/Orion/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/language-Rust-orange?logo=rust)](https://www.rust-lang.org/)
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](https://www.mozilla.org/MPL/2.0/)
 [![Status](https://img.shields.io/badge/status-early%20development-yellow)](docs/ROADMAP.md)
@@ -29,10 +30,14 @@ Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-
 | `logging` | `LogLevel`, `LogFormat` (text/JSON), `LogRecord`, `LogSink` (`StderrSink`, `MemorySink`), and `Logger` |
 | `config` | `EngineConfig`, `EngineConfigBuilder`, validation, `ORION_*` env overrides, and `key = value` file loading |
 | `platform` | OS/architecture detection, CPU count, and cross-platform standard directory resolution |
-| `url` | Structural URL parsing (`Scheme`, `Url`, `Origin`) with validation |
+| `url` | Structural URL parsing, relative URL resolution, canonical serialization, credential redaction, and `Origin` |
+| `network` | HTTP/1.1 `GET` client, redirect/downgrade security, `TlsPolicy`/`TlsConnector`, `MemoryCache`, and `ResourceLoader` |
 | `dom` | Arena-backed `Document`, `Node`, `DocumentType`, `Element`, `Text`, `Comment`, attributes, mutation, traversal, and basic selector queries |
 | `html` | WHATWG-inspired state-machine `Tokenizer`, character reference decoder, and `TreeBuilder` |
-| `css` | Experimental CSS declaration parser prototype |
+| `css` | CSS tokenizer, selector AST/specificity, typed property values, and error-recovering `Stylesheet` parser |
+| `style` | Stylesheet association, selector matching, cascade, inheritance, initial values, and `ComputedStyle` resolution |
+| `layout` | Independent `LayoutTree`, configurable `Viewport`, block/inline normal flow, box model, text wrapping, and overflow flags |
+| `paint` | Backend-independent `DisplayList`, render-tree painter, `RenderBackend` trait, and `SoftwareBackend` RGBA8 rasterizer |
 | `core` | `Engine`, `EngineBuilder`, `EngineState` lifecycle, `SubsystemRegistry`, and `EngineDiagnostics` |
 | `browser` | Minimal CLI development host (`apps/browser`); not the engine itself |
 
@@ -50,6 +55,61 @@ Orion is not a Chromium, Blink, WebKit, or Gecko fork. It may use focused third-
 - Foreign content namespaces (SVG and MathML).
 - Streaming across chunked network buffers and `document.write()`.
 - Full 2,000+ entry WHATWG named-entity table (currently covers common entities).
+
+## CSS & Style Support Status
+
+**Implemented:**
+- CSS tokenizer with comment stripping (`/* ... */`), whitespace normalization, dimensions, percentages, hex/hash tokens, strings, and `rgb()`/`rgba()` functions.
+- Selectors: universal (`*`), type, class (`.class`), ID (`#id`), compound selectors, descendant (` `) and child (`>`) combinators, and selector lists.
+- Structured properties: `display`, `color`, `background-color`, `width`, `height`, `margin`, `padding`, `border`, `font-size`, `font-family`, `font-weight`, and `text-align` (plus `inherit`, `initial`, and `!important`).
+- Invalid declaration and unsupported at-rule recovery.
+- Separate `style` crate handling `<style>` collection, selector matching, specificity `(id, class, type)`, origin/specificity/source-order cascade, inheritance, initial values, and `px`/`em`/`rem` resolution.
+
+**Unsupported:**
+- Pseudo-classes (`:hover`, `:nth-child()`), pseudo-elements (`::before`), and attribute selectors.
+- At-rules (`@media`, `@import`, `@font-face`, `@keyframes`).
+- CSS custom properties (`--var` / `var()`), `calc()`, and `hsl()`/`oklch()` colors.
+- Longhand `margin-*` / `padding-*` / `border-*` sub-properties.
+
+## Layout Engine Support Status
+
+**Implemented:**
+- Independent `LayoutTree` / `LayoutBox` representation separated from `dom::Node`.
+- Configurable `Viewport` dimensions.
+- Block formatting context and normal vertical flow (`width`, `height`, `margin`, `padding`, `border`, `margin: auto` horizontal centering).
+- Inline formatting context with word wrapping, `text-align`, and `AnonymousBlock` wrapping for mixed block/inline children.
+- Basic horizontal and vertical overflow detection (`overflow_x`, `overflow_y`).
+
+**Unsupported (Planned for Future Milestones):**
+- Flexbox (`display: flex`) and CSS Grid (`display: grid`).
+- Positioning (`relative`, `absolute`, `fixed`, `sticky`, `z-index`).
+- CSS Tables (`display: table`, `table-row`, `table-cell`).
+- Multicolumn layout (`column-count`, `column-width`).
+- Vertical margin collapsing, floats, and real font shaping/rasterization.
+
+## Rendering Pipeline Support Status
+
+**Implemented:**
+- Separated pipeline: `DOM -> CSS -> Style -> Layout -> DisplayList -> RenderBackend`.
+- `DisplayList` commands: `FillRect`, `DrawBorder`, `DrawText`, `PushClip`, and `PopClip`.
+- `build_display_list()` traversing `LayoutTree` in basic painting order (viewport clip/canvas -> background -> border -> overflow clip -> text/children).
+- `RenderBackend` trait and `SoftwareBackend` (RGBA8 CPU rasterizer with alpha blending and clip-stack intersection).
+
+**Unsupported (Planned for Future Milestones):**
+- Hardware GPU backend (`wgpu` planned) and native window surface presentation.
+- Font shaping and glyph rasterization (`rustybuzz` / `swash` planned; `SoftwareBackend` currently records `DrawText` commands without drawing glyphs).
+- `border-radius`, box shadows, gradients, images, and `z-index` stacking contexts.
+
+## Networking & URL Support Status
+
+**Implemented:**
+- `url`: Scheme, authority (credentials, host, IPv6, port), normalized path, query, fragment, relative URL resolution, canonical serialization, and `redacted_for_logging()`.
+- `network`: Synchronous HTTP/1.1 `GET` over TCP with connect/read/write timeouts, status/header validation, `Content-Length` and `Transfer-Encoding: chunked` body parsing, size limits, redirect handling (with non-HTTP(S) and HTTPS-to-HTTP downgrade protection), `MemoryCache` (`Cache-Control`), `TlsPolicy` / `TlsConnector`, and `ResourceLoader` (`HtmlDocument`, `CssStylesheet`, `Image`, `Font`).
+
+**Unsupported (Planned for Future Milestones):**
+- Built-in TLS library (`rustls` integration pending; `https://` requires a configured `TlsConnector`).
+- HTTP/2, HTTP/3, `POST`/other HTTP methods, cookies, and `gzip`/`brotli` decompression.
+- Async I/O runtime integration and full WHATWG IDNA/percent-encoding normalization.
 
 Additional planned components are documented in [Architecture](docs/ARCHITECTURE.md).
 

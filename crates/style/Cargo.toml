@@ -1,0 +1,17 @@
+[package]
+name = "style"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CSS selector matching, specificity, cascade, inheritance, and computed styles for Orion"
+
+[dependencies]
+css = { path = "../css" }
+dom = { path = "../dom" }
+
+[dev-dependencies]
+html = { path = "../html" }
+
+[lints]
+workspace = true

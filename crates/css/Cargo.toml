@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Experimental CSS declaration parser scaffolding"
+description = "CSS tokenizer, selector parser, property values, and stylesheet parser for Orion"
 
 [lints]
 workspace = true

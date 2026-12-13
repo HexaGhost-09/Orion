@@ -6,9 +6,13 @@ members = [
     "crates/config",
     "crates/platform",
     "crates/url",
+    "crates/network",
     "crates/dom",
     "crates/html",
     "crates/css",
+    "crates/style",
+    "crates/layout",
+    "crates/paint",
     "crates/core",
     "apps/browser",
 ]

@@ -1,43 +1,34 @@
-//! CSS declaration parser prototype; not a CSS Syntax implementation.
+//! CSS tokenizer, selector parser, typed property values, and stylesheet parser.
+//!
+//! ## Supported CSS Subset
+//! - Stylesheets, style rules, comments (`/* ... */`), and invalid-declaration/rule recovery.
+//! - Selectors: universal (`*`), type (`div`), class (`.card`), ID (`#main`),
+//!   compound selectors, descendant (` `) and child (`>`) combinators, and selector lists.
+//! - Properties: `display`, `color`, `background-color`, `width`, `height`,
+//!   `margin`, `padding`, `border`, `font-size`, `font-family`, `font-weight`,
+//!   and `text-align` (including `inherit`, `initial`, and `!important`).
+//!
+//! ## Currently Unsupported
+//! - Pseudo-classes (`:hover`, `:nth-child()`), pseudo-elements (`::before`), and attribute selectors.
+//! - At-rules (`@media`, `@import`, `@font-face`, `@keyframes`).
+//! - CSS custom properties (`--var` / `var()`), `calc()`, and `hsl()`/`oklch()` colors.
+//! - Longhand `margin-*` / `padding-*` / `border-*` sub-properties.
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Declaration {
-    pub property: String,
-    pub value: String,
-}
+pub mod parser;
+pub mod selector;
+pub mod tokenizer;
+pub mod value;
 
-/// Parses simple semicolon-separated property/value pairs.
-/// CSS tokenization, comments, escapes, strings and nested functions are TODO.
-#[must_use]
-pub fn parse_declarations(input: &str) -> Vec<Declaration> {
-    input
-        .split(';')
-        .filter_map(|part| {
-            let (property, value) = part.split_once(':')?;
-            let property = property.trim();
-            let value = value.trim();
-
-            if property.is_empty() || value.is_empty() {
-                return None;
-            }
-
-            Some(Declaration {
-                property: property.to_owned().to_ascii_lowercase(),
-                value: value.to_owned(),
-            })
-        })
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_simple_declarations() {
-        let result = parse_declarations("color: red; font-size: 16px");
-        assert_eq!(result.len(), 2);
-        assert_eq!(result[0].property, "color");
-        assert_eq!(result[1].value, "16px");
-    }
-}
+pub use parser::{
+    CssParseError, CssParseResult, Declaration, StyleRule, Stylesheet, parse_declarations,
+    parse_stylesheet, parse_stylesheet_with_errors,
+};
+pub use selector::{
+    Combinator, ComplexSelector, CompoundSelector, SelectorList, SimpleSelector, Specificity,
+    parse_selector_list,
+};
+pub use tokenizer::{CssToken, tokenize};
+pub use value::{
+    BorderStyle, BorderValue, Color, CssValue, Display, Edges, FontFamily, FontSize, FontWeight,
+    GenericFont, Length, LengthUnit, Property, PropertyValue, Size, TextAlign,
+};

@@ -1,0 +1,20 @@
+[package]
+name = "paint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Display list generation and rendering backend abstraction for Orion"
+
+[dependencies]
+css = { path = "../css" }
+error = { path = "../error" }
+layout = { path = "../layout" }
+
+[dev-dependencies]
+dom = { path = "../dom" }
+html = { path = "../html" }
+style = { path = "../style" }
+
+[lints]
+workspace = true

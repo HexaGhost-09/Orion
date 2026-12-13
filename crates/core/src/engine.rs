@@ -115,18 +115,16 @@ impl Engine {
         config.validate()?;
 
         let id = EngineId(NEXT_ENGINE_ID.fetch_add(1, Ordering::Relaxed));
-        let mut state = EngineState::Initializing;
         let platform = platform::current_platform();
 
         let mut subsystems = SubsystemRegistry::new();
         subsystems.register(Box::new(PlatformSubsystem { info: None }))?;
         subsystems.initialize_all()?;
 
-        state = EngineState::Running;
         let engine = Self {
             id,
             config,
-            state,
+            state: EngineState::Running,
             platform,
             logger,
             subsystems,

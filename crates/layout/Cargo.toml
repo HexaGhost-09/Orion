@@ -1,0 +1,18 @@
+[package]
+name = "layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Block and inline layout engine for Orion"
+
+[dependencies]
+css = { path = "../css" }
+dom = { path = "../dom" }
+style = { path = "../style" }
+
+[dev-dependencies]
+html = { path = "../html" }
+
+[lints]
+workspace = true

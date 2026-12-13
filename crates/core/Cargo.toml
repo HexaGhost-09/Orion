@@ -8,10 +8,8 @@ description = "Core lifecycle and subsystem coordination for Orion"
 
 [dependencies]
 config = { path = "../config" }
-css = { path = "../css" }
 dom = { path = "../dom" }
 error = { path = "../error" }
-html = { path = "../html" }
 logging = { path = "../logging" }
 platform = { path = "../platform" }
 url = { path = "../url" }

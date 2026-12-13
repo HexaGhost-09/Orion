@@ -13,8 +13,6 @@ core = { path = "../../crates/core" }
 dom = { path = "../../crates/dom" }
 error = { path = "../../crates/error" }
 html = { path = "../../crates/html" }
-logging = { path = "../../crates/logging" }
-url = { path = "../../crates/url" }
 
 [lints]
 workspace = true
