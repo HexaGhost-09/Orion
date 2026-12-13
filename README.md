@@ -23,11 +23,11 @@ The charts below summarize the current repository state and roadmap. They are co
 
 ### Workspace subsystem map
 
-![Orion subsystem implementation treemap](docs/assets/subsystem-treemap.svg)
+![Orion subsystem implementation treemap](https://raw.githubusercontent.com/HexaGhost-09/Orion/main/docs/assets/subsystem-treemap.svg)
 
 ### Browser rendering pipeline
 
-![Orion rendering pipeline status](docs/assets/rendering-pipeline.svg)
+![Orion rendering pipeline status](https://raw.githubusercontent.com/HexaGhost-09/Orion/main/docs/assets/rendering-pipeline.svg)
 
 **How to read these charts**
 - **Implemented** means a usable foundation exists for the documented subset; it does not mean full standards support.
