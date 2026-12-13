@@ -97,7 +97,7 @@ impl HostState {
     pub(crate) fn unregister_event_object(&self, id: u64) {
         self.event_objects.borrow_mut().remove(&id);
     }
- 
+
     pub(crate) fn schedule_timer(
         &self,
         function: JsObject,
@@ -469,9 +469,24 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
                 .into());
         }
         let delay = args.get_or_undefined(1).to_number(ctx)?;
-        let delay_ms = if delay.is_finite() { delay.max(0.0).min(i32::MAX as f64) as u64 } else { 0 };
-        let callback_args = (2..args.len()).map(|index| args.get_or_undefined(index).clone()).collect();
-        let id = with_host_state(runtime_id, |host| host.schedule_timer(function, callback_args, Duration::from_millis(delay_ms), false)).flatten().unwrap_or(0);
+        let delay_ms = if delay.is_finite() {
+            delay.max(0.0).min(i32::MAX as f64) as u64
+        } else {
+            0
+        };
+        let callback_args = (2..args.len())
+            .map(|index| args.get_or_undefined(index).clone())
+            .collect();
+        let id = with_host_state(runtime_id, |host| {
+            host.schedule_timer(
+                function,
+                callback_args,
+                Duration::from_millis(delay_ms),
+                false,
+            )
+        })
+        .flatten()
+        .unwrap_or(0);
         Ok(JsValue::from(id as f64))
     });
     let set_interval_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
@@ -486,9 +501,24 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
                 .into());
         }
         let delay = args.get_or_undefined(1).to_number(ctx)?;
-        let delay_ms = if delay.is_finite() { delay.max(0.0).min(i32::MAX as f64) as u64 } else { 0 };
-        let callback_args = (2..args.len()).map(|index| args.get_or_undefined(index).clone()).collect();
-        let id = with_host_state(runtime_id, |host| host.schedule_timer(function, callback_args, Duration::from_millis(delay_ms), true)).flatten().unwrap_or(0);
+        let delay_ms = if delay.is_finite() {
+            delay.max(0.0).min(i32::MAX as f64) as u64
+        } else {
+            0
+        };
+        let callback_args = (2..args.len())
+            .map(|index| args.get_or_undefined(index).clone())
+            .collect();
+        let id = with_host_state(runtime_id, |host| {
+            host.schedule_timer(
+                function,
+                callback_args,
+                Duration::from_millis(delay_ms),
+                true,
+            )
+        })
+        .flatten()
+        .unwrap_or(0);
         Ok(JsValue::from(id as f64))
     });
     let clear_timeout_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
@@ -500,7 +530,9 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
     });
     let clear_interval_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
         let id = args.get_or_undefined(0).to_number(ctx)?;
-        if id.is_finite() && id >= 0.0 { with_host_state(runtime_id, |host| host.cancel_timer(id as u64)); }
+        if id.is_finite() && id >= 0.0 {
+            with_host_state(runtime_id, |host| host.cancel_timer(id as u64));
+        }
         Ok(JsValue::undefined())
     });
 

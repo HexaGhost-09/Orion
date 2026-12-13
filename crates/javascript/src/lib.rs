@@ -31,5 +31,7 @@ pub mod runtime;
 pub mod scheduler;
 pub mod script_loader;
 
-pub use runtime::{EventLoopReport, JsRuntime, JsRuntimeConfig, JsValueSummary, MAX_TASKS_PER_POLL};
+pub use runtime::{
+    EventLoopReport, JsRuntime, JsRuntimeConfig, JsValueSummary, MAX_TASKS_PER_POLL,
+};
 pub use script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};

@@ -417,7 +417,6 @@ impl JsRuntime {
         Ok(report)
     }
 
-
     /// Advances the scheduler clock without sleeping; intended for deterministic tests.
     pub fn advance_time(&mut self, elapsed: Duration) {
         if self.running {
@@ -443,9 +442,16 @@ impl JsRuntime {
             };
             let callback =
                 with_host_state(self.runtime_id, |host| host.timer_callback(id)).flatten();
-            let Some(callback) = callback else { continue };
-            if !callback.repeating { with_host_state(self.runtime_id, |host| host.remove_timer_callback(id)); }
-            match callback.function.call(&JsValue::undefined(), &callback.args, &mut self.context) {
+            let Some(callback) = callback else {
+                continue;
+            };
+            if !callback.repeating {
+                with_host_state(self.runtime_id, |host| host.remove_timer_callback(id));
+            }
+            match callback
+                .function
+                .call(&JsValue::undefined(), &callback.args, &mut self.context)
+            {
                 Ok(_) => report.tasks_executed += 1,
                 Err(err) => {
                     report.tasks_failed += 1;
