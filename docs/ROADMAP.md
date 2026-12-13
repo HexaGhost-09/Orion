@@ -63,6 +63,8 @@ Acceptance: selected DOM, event, and ECMAScript integration tests pass.
 Acceptance: controlled integration tests can load local and test-server resources safely.
 
 ## 0.7.0 — Graphics and media
+
+**Status: foundation interfaces added; implementation pending.** See [0.7–1.0 foundation interfaces](FOUNDATION-0.7-1.0.md).
 - Compositor and GPU backend.
 - Scrolling and invalidation.
 - SVG and Canvas foundations.
@@ -73,6 +75,8 @@ Acceptance: controlled integration tests can load local and test-server resource
 Acceptance: rendering and graphics behavior is tested across supported backends.
 
 ## 0.8.0 — Security and portability
+
+**Status: policy and IPC contracts added; OS enforcement and process isolation pending.** See [0.7–1.0 foundation interfaces](FOUNDATION-0.7-1.0.md).
 - Multi-process architecture.
 - Sandboxed renderer.
 - Typed IPC and validation.
@@ -84,6 +88,8 @@ Acceptance: rendering and graphics behavior is tested across supported backends.
 Acceptance: threat model, isolation tests, and platform support matrix are published.
 
 ## 0.9.0 — Embedding preview
+
+**Status: initial host-facing facade added; navigation and host callbacks pending.** See [0.7–1.0 foundation interfaces](FOUNDATION-0.7-1.0.md).
 - Public embedding API.
 - Host rendering surface contract.
 - Input, navigation, permission, and download callbacks.
@@ -94,6 +100,8 @@ Acceptance: threat model, isolation tests, and platform support matrix are publi
 Acceptance: an independent sample host can embed Orion without depending on Orion Shell internals.
 
 ## 1.0.0 — Stable engine
+
+**Status: not started.** The foundation interfaces above are not a stability or security review.
 - Documented and versioned embedding API.
 - Defined platform support and release policy.
 - Security review and incident process.
