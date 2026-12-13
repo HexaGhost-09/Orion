@@ -1,0 +1,10 @@
+[package]
+name = "compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Backend-independent compositing scene and layer model for Orion"
+
+[lints]
+workspace = true
