@@ -77,7 +77,8 @@ fn prevents_cycles_and_invalid_root_mutations() {
     assert!(doc.remove_node(root).is_err());
 
     let text = doc.create_text("leaf");
-    assert!(doc.append_child(text, doc.create_element("p")).is_err());
+    let element = doc.create_element("p");
+    assert!(doc.append_child(text, element).is_err());
 }
 
 #[test]
