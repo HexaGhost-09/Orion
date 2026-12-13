@@ -1,0 +1,10 @@
+[package]
+name = "orion-css"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental CSS declaration parser scaffolding"
+
+[lints]
+workspace = true
