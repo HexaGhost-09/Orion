@@ -14,5 +14,8 @@ logging = { path = "../logging" }
 platform = { path = "../platform" }
 url = { path = "../url" }
 
+[dev-dependencies]
+html = { path = "../html" }
+
 [lints]
 workspace = true
