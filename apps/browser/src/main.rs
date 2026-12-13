@@ -1,41 +1,30 @@
-//! Minimal command-line development host for the Orion engine foundation.
+//! Minimal command-line host demonstrating Orion's public embedding API.
 
 use std::process::ExitCode;
 
 use config::EngineConfig;
-use core::Engine;
-use dom::NodeKind;
+use embed::OrionEngine;
 use error::Result;
-use html::parse_document;
+use layout::Viewport;
 
 fn run() -> Result<()> {
     let config = EngineConfig::from_env()?;
-    let mut engine = Engine::new(config)?;
+    let mut engine = OrionEngine::new(config)?;
 
     let sample_url = engine.parse_url("https://example.org/welcome?mode=foundation")?;
-    let html = "<!DOCTYPE html><html><head><title>Orion</title></head><body><h1>Hello from Orion</h1><p>HTML &amp; DOM are running.</p></body></html>";
-    let document = parse_document(html);
+    let html = "<!DOCTYPE html><html><head><title>Orion</title></head><body><h1>Hello from Orion</h1><p>Embedded through the public API.</p></body></html>";
+    let rendered = engine.render_html(html, Viewport::new(800.0, 600.0))?;
 
     println!("{}", engine.diagnostics());
+    println!("Parsed URL: {} (origin={:?})", sample_url, sample_url.origin());
     println!(
-        "Parsed URL: {} (origin={:?})",
-        sample_url,
-        sample_url.origin()
+        "Rendered frame: {}x{}, {} display commands, {} recorded text runs",
+        rendered.pixels.width,
+        rendered.pixels.height,
+        rendered.display_list.len(),
+        rendered.recorded_text.len()
     );
-    println!("Parsed {} DOM nodes:", document.nodes().len());
 
-    for node in document.nodes() {
-        let description = match &node.kind {
-            NodeKind::Document => "#document".to_owned(),
-            NodeKind::DocumentType(dt) => format!("<!DOCTYPE {}>", dt.name),
-            NodeKind::Element(el) => format!("<{}>", el.tag_name),
-            NodeKind::Text(data) => format!("text({data:?})"),
-            NodeKind::Comment(data) => format!("<!-- {data} -->"),
-        };
-        println!("  {}: {}", node.id.index(), description);
-    }
-
-    println!("Note: Orion does not have CSS layout, painting, or rendering yet.");
     engine.shutdown()
 }
 
