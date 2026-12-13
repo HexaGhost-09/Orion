@@ -130,7 +130,10 @@ impl JsRuntime {
 
         let runtime_id = NEXT_RUNTIME_ID.fetch_add(1, Ordering::Relaxed);
         let shared_doc = Rc::new(RefCell::new(document));
-        register_host_state(runtime_id, HostState::new(shared_doc.clone(), logger.clone()));
+        register_host_state(
+            runtime_id,
+            HostState::new(shared_doc.clone(), logger.clone()),
+        );
 
         register_console(&mut context, runtime_id).map_err(|err| {
             remove_host_state(runtime_id);

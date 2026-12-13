@@ -205,8 +205,8 @@ fn make_element_object(runtime_id: u64, node_index: usize, context: &mut Context
 /// Registers `window` and `document` bindings on `context`.
 pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<()> {
     let doc_el_getter = NativeFunction::from_copy_closure(move |_this, _args, ctx| {
-        let target = with_host_state(runtime_id, |host| host.document().document_element())
-            .flatten();
+        let target =
+            with_host_state(runtime_id, |host| host.document().document_element()).flatten();
         match target {
             Some(id) => Ok(make_element_object(runtime_id, id.index(), ctx).into()),
             None => Ok(JsValue::null()),
@@ -234,9 +234,10 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
             .get_or_undefined(0)
             .to_string(ctx)?
             .to_std_string_escaped();
-        let target =
-            with_host_state(runtime_id, |host| host.document().get_element_by_id(&id_str))
-                .flatten();
+        let target = with_host_state(runtime_id, |host| {
+            host.document().get_element_by_id(&id_str)
+        })
+        .flatten();
         match target {
             Some(id) => Ok(make_element_object(runtime_id, id.index(), ctx).into()),
             None => Ok(JsValue::null()),
@@ -249,8 +250,7 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
             .to_string(ctx)?
             .to_std_string_escaped();
         let target =
-            with_host_state(runtime_id, |host| host.document().query_selector(&selector))
-                .flatten();
+            with_host_state(runtime_id, |host| host.document().query_selector(&selector)).flatten();
         match target {
             Some(id) => Ok(make_element_object(runtime_id, id.index(), ctx).into()),
             None => Ok(JsValue::null()),
