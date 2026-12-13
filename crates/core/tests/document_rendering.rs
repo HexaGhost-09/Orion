@@ -206,7 +206,9 @@ fn engine_creates_js_runtime_and_rejects_after_shutdown() {
     assert_eq!(err.code(), "ORION_ENGINE_NOT_RUNNING");
 }
 
-fn spawn_script_server(routes: Vec<(&'static str, &'static str, &'static str)>) -> (String, thread::JoinHandle<()>) {
+fn spawn_script_server(
+    routes: Vec<(&'static str, &'static str, &'static str)>,
+) -> (String, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let expected_requests = routes.len();
@@ -254,7 +256,9 @@ fn inline_javascript_changes_visible_dom_text() {
     "#;
 
     let engine = test_engine();
-    let rendered = engine.render_html(html, Viewport::new(300.0, 120.0)).unwrap();
+    let rendered = engine
+        .render_html(html, Viewport::new(300.0, 120.0))
+        .unwrap();
 
     let msg_id = rendered.document.get_element_by_id("msg").unwrap();
     assert_eq!(rendered.document.text_content(msg_id), "Updated by JS");
@@ -291,7 +295,11 @@ fn javascript_created_attribute_changes_are_preserved() {
 
     let rendered = render_html(html, Viewport::new(200.0, 100.0)).unwrap();
     let card_id = rendered.document.get_element_by_id("card").unwrap();
-    let card_el = rendered.document.get(card_id).and_then(Node::as_element).unwrap();
+    let card_el = rendered
+        .document
+        .get(card_id)
+        .and_then(Node::as_element)
+        .unwrap();
 
     assert_eq!(card_el.get_attribute("data-state"), Some("ready"));
     assert_eq!(card_el.get_attribute("data-owner"), Some("orion"));
