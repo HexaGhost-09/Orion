@@ -111,7 +111,11 @@ impl Browser {
     fn address(input: &str) -> String {
         let value = input.trim();
         if value.is_empty() || value == HOME || value == "about:blank" {
-            return if value.is_empty() { HOME.into() } else { value.into() };
+            return if value.is_empty() {
+                HOME.into()
+            } else {
+                value.into()
+            };
         }
         if value.contains("://") {
             return value.into();
@@ -128,7 +132,12 @@ impl Browser {
             let tab = self.tab_mut();
             tab.url = target.clone();
             tab.draft = target.clone();
-            tab.title = if target == HOME { "New tab" } else { "Blank page" }.into();
+            tab.title = if target == HOME {
+                "New tab"
+            } else {
+                "Blank page"
+            }
+            .into();
             tab.text = if target == HOME {
                 "Welcome to Orion\n\nEnter a website address or search query above.".into()
             } else {
@@ -141,10 +150,15 @@ impl Browser {
             return;
         }
 
-        let parsed = match self.engine.as_ref().and_then(|engine| engine.parse_url(&target).ok()) {
+        let parsed = match self
+            .engine
+            .as_ref()
+            .and_then(|engine| engine.parse_url(&target).ok())
+        {
             Some(url) if url.scheme().is_http_or_https() && url.host().is_some() => url,
             _ => {
-                self.tab_mut().error = Some("Only valid HTTP and HTTPS addresses are supported.".into());
+                self.tab_mut().error =
+                    Some("Only valid HTTP and HTTPS addresses are supported.".into());
                 return;
             }
         };
@@ -159,9 +173,16 @@ impl Browser {
                 .user_agent("OrionBrowser/0.1")
                 .build()
                 .map_err(|error| error.to_string())?;
-            let response = client.get(&target).send().map_err(|error| error.to_string())?
-                .error_for_status().map_err(|error| error.to_string())?;
-            if response.content_length().is_some_and(|size| size > MAX_BYTES as u64) {
+            let response = client
+                .get(&target)
+                .send()
+                .map_err(|error| error.to_string())?
+                .error_for_status()
+                .map_err(|error| error.to_string())?;
+            if response
+                .content_length()
+                .is_some_and(|size| size > MAX_BYTES as u64)
+            {
                 return Err("The document exceeds the 8 MiB preview limit.".into());
             }
             let bytes = response.bytes().map_err(|error| error.to_string())?;
@@ -173,15 +194,24 @@ impl Browser {
 
         match result {
             Ok(html) => {
-                let rendered = self.engine.as_mut().expect("engine checked above")
+                let rendered = self
+                    .engine
+                    .as_mut()
+                    .expect("engine checked above")
                     .render_html(&html, Viewport::new(1200.0, 900.0));
                 match rendered {
                     Ok(page) => {
-                        let title = page.document.get_elements_by_tag_name("title").first()
+                        let title = page
+                            .document
+                            .get_elements_by_tag_name("title")
+                            .first()
                             .map(|id| page.document.text_content(*id))
                             .filter(|value| !value.trim().is_empty())
                             .unwrap_or_else(|| target.clone());
-                        let text = page.document.get_elements_by_tag_name("body").first()
+                        let text = page
+                            .document
+                            .get_elements_by_tag_name("body")
+                            .first()
                             .map(|id| page.document.text_content(*id))
                             .unwrap_or_else(|| "No readable body text was found.".into());
                         let tab = self.tab_mut();
@@ -256,14 +286,16 @@ impl Browser {
     }
 
     fn shortcut(&mut self, ctx: &egui::Context) {
-        let keys = ctx.input(|input| (
-            input.modifiers.ctrl && input.key_pressed(egui::Key::T),
-            input.modifiers.ctrl && input.key_pressed(egui::Key::W),
-            input.modifiers.ctrl && input.key_pressed(egui::Key::R),
-            input.modifiers.ctrl && input.key_pressed(egui::Key::L),
-            input.modifiers.alt && input.key_pressed(egui::Key::ArrowLeft),
-            input.modifiers.alt && input.key_pressed(egui::Key::ArrowRight),
-        ));
+        let keys = ctx.input(|input| {
+            (
+                input.modifiers.ctrl && input.key_pressed(egui::Key::T),
+                input.modifiers.ctrl && input.key_pressed(egui::Key::W),
+                input.modifiers.ctrl && input.key_pressed(egui::Key::R),
+                input.modifiers.ctrl && input.key_pressed(egui::Key::L),
+                input.modifiers.alt && input.key_pressed(egui::Key::ArrowLeft),
+                input.modifiers.alt && input.key_pressed(egui::Key::ArrowRight),
+            )
+        });
         if keys.0 {
             self.tabs.push(Tab::new());
             self.active = self.tabs.len() - 1;
@@ -285,7 +317,11 @@ impl Browser {
 impl eframe::App for Browser {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.shortcut(ctx);
-        ctx.set_visuals(if self.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
+        ctx.set_visuals(if self.dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        });
         let mut action = None;
 
         egui::TopBottomPanel::top("tabs").show(ctx, |ui| {
@@ -307,10 +343,19 @@ impl eframe::App for Browser {
 
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui.add_enabled(self.tab().position > 0, egui::Button::new("←")).clicked() {
+                if ui
+                    .add_enabled(self.tab().position > 0, egui::Button::new("←"))
+                    .clicked()
+                {
                     action = Some(Action::Back);
                 }
-                if ui.add_enabled(self.tab().position + 1 < self.tab().history.len(), egui::Button::new("→")).clicked() {
+                if ui
+                    .add_enabled(
+                        self.tab().position + 1 < self.tab().history.len(),
+                        egui::Button::new("→"),
+                    )
+                    .clicked()
+                {
                     action = Some(Action::Forward);
                 }
                 if ui.button("↻").on_hover_text("Reload · Ctrl+R").clicked() {
@@ -320,14 +365,25 @@ impl eframe::App for Browser {
                     action = Some(Action::Home);
                 }
                 let address = &mut self.tab_mut().draft;
-                let response = ui.add(egui::TextEdit::singleline(address)
-                    .id(egui::Id::new("orion-address"))
-                    .hint_text("Search or enter website address")
-                    .desired_width(f32::INFINITY));
+                let response = ui.add(
+                    egui::TextEdit::singleline(address)
+                        .id(egui::Id::new("orion-address"))
+                        .hint_text("Search or enter website address")
+                        .desired_width(f32::INFINITY),
+                );
                 if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                     action = Some(Action::Navigate(address.clone()));
                 }
-                if ui.button(if self.bookmarks.iter().any(|item| item == &self.tab().url) { "★" } else { "☆" }).clicked() {
+                if ui
+                    .button(
+                        if self.bookmarks.iter().any(|item| item == &self.tab().url) {
+                            "★"
+                        } else {
+                            "☆"
+                        },
+                    )
+                    .clicked()
+                {
                     action = Some(Action::Bookmark);
                 }
                 if ui.button("⋯").clicked() {
@@ -351,19 +407,27 @@ impl eframe::App for Browser {
                 ui.colored_label(egui::Color32::LIGHT_RED, error);
             } else if self.show_bookmarks {
                 ui.heading("Bookmarks");
-                if self.bookmarks.is_empty() { ui.label("No bookmarks saved yet."); }
+                if self.bookmarks.is_empty() {
+                    ui.label("No bookmarks saved yet.");
+                }
                 for item in &self.bookmarks {
-                    if ui.link(item).clicked() { action = Some(Action::Navigate(item.clone())); }
+                    if ui.link(item).clicked() {
+                        action = Some(Action::Navigate(item.clone()));
+                    }
                 }
             } else if self.show_history {
                 ui.heading("History");
                 for item in self.tab().history.iter().rev() {
-                    if ui.link(item).clicked() { action = Some(Action::Navigate(item.clone())); }
+                    if ui.link(item).clicked() {
+                        action = Some(Action::Navigate(item.clone()));
+                    }
                 }
             } else if let Some(error) = &self.tab().error {
                 ui.heading("This page could not be opened");
                 ui.colored_label(egui::Color32::LIGHT_RED, error);
-                if ui.button("Try again").clicked() { action = Some(Action::Reload); }
+                if ui.button("Try again").clicked() {
+                    action = Some(Action::Reload);
+                }
             } else if self.tab().url == HOME {
                 ui.add_space(90.0);
                 ui.vertical_centered(|ui| {
@@ -384,10 +448,21 @@ impl eframe::App for Browser {
 
         if let Some(action) = action {
             match action {
-                Action::NewTab => { self.tabs.push(Tab::new()); self.active = self.tabs.len() - 1; }
+                Action::NewTab => {
+                    self.tabs.push(Tab::new());
+                    self.active = self.tabs.len() - 1;
+                }
                 Action::Close(index) => self.close(index),
-                Action::Select(index) => if index < self.tabs.len() { self.active = index; },
-                Action::Navigate(target) => { self.show_bookmarks = false; self.show_history = false; self.navigate(&target, true); }
+                Action::Select(index) => {
+                    if index < self.tabs.len() {
+                        self.active = index;
+                    }
+                }
+                Action::Navigate(target) => {
+                    self.show_bookmarks = false;
+                    self.show_history = false;
+                    self.navigate(&target, true);
+                }
                 Action::Back => self.back(),
                 Action::Forward => self.forward(),
                 Action::Reload => self.reload(),
@@ -402,7 +477,10 @@ impl eframe::App for Browser {
                         self.status = "Bookmark saved for this session".into();
                     }
                 }
-                Action::Bookmarks => { self.show_bookmarks = !self.show_bookmarks; self.show_history = false; }
+                Action::Bookmarks => {
+                    self.show_bookmarks = !self.show_bookmarks;
+                    self.show_history = false;
+                }
             }
         }
         if ctx.input(|input| input.key_pressed(egui::Key::H) && input.modifiers.ctrl) {
@@ -420,5 +498,9 @@ fn main() -> eframe::Result<()> {
             .with_min_inner_size([720.0, 480.0]),
         ..Default::default()
     };
-    eframe::run_native("Orion Browser", options, Box::new(|_cc| Ok(Box::new(Browser::new()))))
+    eframe::run_native(
+        "Orion Browser",
+        options,
+        Box::new(|_cc| Ok(Box::new(Browser::new()))),
+    )
 }
