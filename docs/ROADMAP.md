@@ -101,16 +101,17 @@ Acceptance: an independent sample host can embed Orion without depending on Orio
 
 ## 1.0.0 — Stable engine
 
-**Status: not started.** The foundation interfaces above are not a stability or security review.
-- Documented and versioned embedding API.
-- Defined platform support and release policy.
-- Security review and incident process.
-- Reproducible release builds.
-- Published standards support matrix.
-- Compatibility and performance reporting.
+**Status: requirements documented; implementation and release qualification pending.** See [Stability and compatibility policy](STABILITY.md), [1.0 release checklist](RELEASE-CHECKLIST.md), and [Security policy](../SECURITY.md).
+- Documented and versioned public embedding API with compatibility tests.
+- Defined SemVer, deprecation, migration, and ABI policy.
+- Published tiered OS, architecture, and graphics support matrix.
+- Security threat model, review, fuzzing, dependency review, and incident process.
+- Reproducible tagged release builds with artifact checksums and release notes.
+- Published standards support matrix with measurable test results and known deviations.
+- Compatibility, reliability, and performance reporting.
 - Upgrade and migration documentation.
 
-Orion 1.0 does not imply complete support for every web standard. It means the declared supported platform and API surface meet published stability and security criteria.
+Orion 1.0 does not imply complete support for every web standard. It means the declared supported platform and API surface meet the published stability and security criteria. A passing CI run alone is not sufficient for a stable release.
 
 ## Immediate sprint: foundation hardening
 1. Confirm workspace builds on stable Rust.
