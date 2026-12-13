@@ -37,8 +37,10 @@ impl HostState {
             events: Rc::new(RefCell::new(EventRegistry::new())),
             event_objects: Rc::new(RefCell::new(HashMap::new())),
             next_event_id: Rc::new(RefCell::new(1)),
-            event_id_symbol: JsSymbol::new(Some(js_string!("orion.eventId"))),
-            roots_symbol: JsSymbol::new(Some(js_string!("orion.gcRoots"))),
+            event_id_symbol: JsSymbol::new(Some(js_string!("orion.eventId")))
+                .expect("symbol creation should succeed"),
+            roots_symbol: JsSymbol::new(Some(js_string!("orion.gcRoots")))
+                .expect("symbol creation should succeed"),
             element_cache: Rc::new(RefCell::new(HashMap::new())),
         }
     }
