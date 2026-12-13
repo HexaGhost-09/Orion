@@ -4,7 +4,7 @@ use crate::selector::{parse_selector_list, SelectorList};
 use crate::tokenizer::{tokenize, CssToken};
 use crate::value::{
     BorderStyle, BorderValue, Color, CssValue, Display, Edges, FontFamily, FontSize, FontWeight,
-    GenericFont, Length, LengthUnit, Property, PropertyValue, Size, TextAlign,
+    GenericFont, Length, Property, PropertyValue, Size, TextAlign,
 };
 
 /// A single parsed CSS declaration (`property: value [!important]`).
