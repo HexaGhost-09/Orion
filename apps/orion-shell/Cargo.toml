@@ -1,0 +1,16 @@
+[package]
+name = "orion-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Minimal command-line development host"
+
+[dependencies]
+orion-core = { path = "../../crates/orion-core" }
+orion-html = { path = "../../crates/orion-html" }
+orion-dom = { path = "../../crates/orion-dom" }
+
+[lints]
+workspace = true
