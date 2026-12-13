@@ -1,28 +1,36 @@
-//! End-to-end HTML/CSS/style/layout/paint document rendering pipeline.
+//! End-to-end HTML/JS/CSS/style/layout/paint document rendering pipeline.
 //!
 //! Coordinates existing Orion subsystems in order:
-//! `html::parse_document_with_errors` -> `style::StylesheetSet` ->
-//! `style::compute_styles` -> `layout::layout_document` ->
-//! `paint::build_display_list` -> `paint::SoftwareBackend::render`.
+//! `html::parse_document_with_errors` -> `javascript::JsRuntime` (when enabled) ->
+//! `style::StylesheetSet` -> `style::compute_styles` ->
+//! `layout::layout_document` -> `paint::build_display_list` ->
+//! `paint::SoftwareBackend::render`.
 //!
 //! ## Currently Unsupported
 //! - Hardware GPU rendering (`wgpu` backend planned)
 //! - Glyph shaping and rasterization (text draw commands are recorded in
 //!   [`RenderedDocument::recorded_text`])
-//! - External `<link rel="stylesheet">` network fetching and `<script>` execution
+//! - External `<link rel="stylesheet">` network fetching
+//! - `async`, `defer`, and ES module `<script>` attributes, event loop, and timers
+
+use std::sync::Arc;
 
 use css::{parse_stylesheet_with_errors, CssParseError};
 use dom::Document;
 use error::Result;
 use html::{parse_document_with_errors, ParseError as HtmlParseError};
+use javascript::{JsRuntime, JsRuntimeConfig, ScriptExecutionReport, ScriptSecurityPolicy};
 use layout::{layout_document, LayoutTree, Viewport};
+use logging::{LogFormat, LogLevel, Logger};
+use network::ResourceLoader;
 use paint::{
     build_display_list, DisplayList, PixelBuffer, RecordedTextDraw, RenderBackend, SoftwareBackend,
 };
 use style::{compute_styles, StyleMap, StylesheetSet};
+use url::Url;
 
 /// Configuration options for [`render_html_with_options`].
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct RenderOptions {
     /// Target viewport dimensions in CSS pixels.
     pub viewport: Viewport,
@@ -30,6 +38,16 @@ pub struct RenderOptions {
     pub include_default_ua: bool,
     /// Additional author CSS stylesheets applied after `<style>` elements.
     pub extra_stylesheets: Vec<String>,
+    /// Whether to execute `<script>` elements before computing styles and layout.
+    pub enable_javascript: bool,
+    /// Base URL of the document, used to resolve and origin-check external `<script src>` URLs.
+    pub document_url: Option<Url>,
+    /// Execution and resource limits for the JavaScript runtime.
+    pub js_config: JsRuntimeConfig,
+    /// Security policy governing external `<script src>` loading and execution.
+    pub script_security_policy: ScriptSecurityPolicy,
+    /// Optional resource loader used to fetch external `<script src>` resources.
+    pub resource_loader: Option<Arc<ResourceLoader>>,
 }
 
 impl Default for RenderOptions {
@@ -38,6 +56,11 @@ impl Default for RenderOptions {
             viewport: Viewport::new(800.0, 600.0),
             include_default_ua: true,
             extra_stylesheets: Vec::new(),
+            enable_javascript: true,
+            document_url: None,
+            js_config: JsRuntimeConfig::default(),
+            script_security_policy: ScriptSecurityPolicy::default(),
+            resource_loader: None,
         }
     }
 }
@@ -62,6 +85,8 @@ pub struct RenderedDocument {
     pub html_errors: Vec<HtmlParseError>,
     /// Recoverable CSS parsing diagnostics from `<style>` and extra stylesheets.
     pub css_errors: Vec<CssParseError>,
+    /// Summary of `<script>` discovery, execution, and recoverable errors.
+    pub script_report: ScriptExecutionReport,
     /// User-agent and author stylesheets used during cascade.
     pub stylesheets: StylesheetSet,
     /// Resolved computed styles keyed by DOM node ID.
@@ -86,7 +111,32 @@ pub fn render_html(html: &str, viewport: Viewport) -> Result<RenderedDocument> {
 
 /// Renders an HTML string into a [`RenderedDocument`] using custom [`RenderOptions`].
 pub fn render_html_with_options(html: &str, options: &RenderOptions) -> Result<RenderedDocument> {
+    let logger = Logger::stderr(LogLevel::Warn, LogFormat::Text);
+    render_html_with_logger(html, options, logger)
+}
+
+pub(crate) fn render_html_with_logger(
+    html: &str,
+    options: &RenderOptions,
+    logger: Logger,
+) -> Result<RenderedDocument> {
     let parsed = parse_document_with_errors(html);
+
+    let (document, script_report) = if options.enable_javascript {
+        let mut runtime = JsRuntime::with_document(
+            parsed.document,
+            logger,
+            options.js_config,
+            options.script_security_policy.clone(),
+        )?;
+        let report = runtime.execute_document_scripts(
+            options.document_url.as_ref(),
+            options.resource_loader.as_deref(),
+        )?;
+        (runtime.into_document(), report)
+    } else {
+        (parsed.document, ScriptExecutionReport::default())
+    };
 
     let mut stylesheets = if options.include_default_ua {
         StylesheetSet::with_default_html_ua()
@@ -95,8 +145,8 @@ pub fn render_html_with_options(html: &str, options: &RenderOptions) -> Result<R
     };
 
     let mut css_errors = Vec::new();
-    for style_id in parsed.document.get_elements_by_tag_name("style") {
-        let css_text = parsed.document.text_content(style_id);
+    for style_id in document.get_elements_by_tag_name("style") {
+        let css_text = document.text_content(style_id);
         if !css_text.trim().is_empty() {
             let parsed_css = parse_stylesheet_with_errors(&css_text);
             css_errors.extend(parsed_css.errors);
@@ -112,8 +162,8 @@ pub fn render_html_with_options(html: &str, options: &RenderOptions) -> Result<R
         }
     }
 
-    let styles = compute_styles(&parsed.document, &stylesheets);
-    let layout_tree = layout_document(&parsed.document, &styles, options.viewport);
+    let styles = compute_styles(&document, &stylesheets);
+    let layout_tree = layout_document(&document, &styles, options.viewport);
     let display_list = build_display_list(&layout_tree);
 
     let mut backend = SoftwareBackend::new();
@@ -121,9 +171,10 @@ pub fn render_html_with_options(html: &str, options: &RenderOptions) -> Result<R
     let recorded_text = backend.recorded_text().to_vec();
 
     Ok(RenderedDocument {
-        document: parsed.document,
+        document,
         html_errors: parsed.errors,
         css_errors,
+        script_report,
         stylesheets,
         styles,
         layout_tree,

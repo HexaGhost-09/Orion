@@ -15,6 +15,7 @@ html = { path = "../html" }
 javascript = { path = "../javascript" }
 layout = { path = "../layout" }
 logging = { path = "../logging" }
+network = { path = "../network" }
 paint = { path = "../paint" }
 platform = { path = "../platform" }
 style = { path = "../style" }

@@ -19,6 +19,7 @@ pub use javascript::{
 pub use layout::Viewport;
 pub use lifecycle::EngineState;
 pub use logging::{LogFormat, LogLevel, Logger};
+pub use network::ResourceLoader;
 pub use paint::{DisplayList, PixelBuffer, RecordedTextDraw};
 pub use platform::{OperatingSystem, PlatformInfo, PlatformPaths};
 pub use render::{render_html, render_html_with_options, RenderOptions, RenderedDocument};

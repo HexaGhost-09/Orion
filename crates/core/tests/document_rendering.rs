@@ -1,14 +1,23 @@
 //! End-to-end integration tests for the Orion document rendering pipeline:
 //! HTML -> DOM -> CSS -> Style -> Layout -> Paint DisplayList -> SoftwareBackend.
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::sync::Arc;
+use std::thread;
 
 use config::EngineConfig;
-use core::{render_html, render_html_with_options, Engine, RenderOptions, Viewport};
+use core::{
+    render_html, render_html_with_options, Engine, JsRuntimeConfig, RenderOptions, ResourceLoader,
+    ScriptSecurityPolicy, Viewport,
+};
 use css::Color;
+use dom::Node;
 use error::ErrorKind;
 use logging::{LogFormat, LogLevel, Logger, MemorySink};
+use network::{HttpClient, HttpClientConfig};
 use paint::DisplayCommand;
+use url::Url;
 
 fn test_engine() -> Engine {
     let sink = Arc::new(MemorySink::new());
@@ -145,6 +154,7 @@ fn recovers_gracefully_from_invalid_html_and_unsupported_css() {
         viewport: Viewport::new(200.0, 120.0),
         include_default_ua: true,
         extra_stylesheets: vec!["h2 { color: oklch(0.5 0.2 120); }".to_owned()],
+        ..RenderOptions::default()
     };
 
     let rendered = render_html_with_options(html, &options).unwrap();
@@ -194,4 +204,340 @@ fn engine_creates_js_runtime_and_rejects_after_shutdown() {
     let err = engine.create_js_runtime().unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Lifecycle);
     assert_eq!(err.code(), "ORION_ENGINE_NOT_RUNNING");
+}
+
+fn spawn_script_server(routes: Vec<(&'static str, &'static str, &'static str)>) -> (String, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let expected_requests = routes.len();
+    let handle = thread::spawn(move || {
+        for _ in 0..expected_requests {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut req_buf = [0u8; 2048];
+                let n = stream.read(&mut req_buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&req_buf[..n]);
+                let path = req
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("/");
+
+                let (status, body) = routes
+                    .iter()
+                    .find(|(route_path, _, _)| *route_path == path)
+                    .map(|(_, status, body)| (*status, *body))
+                    .unwrap_or(("404 Not Found", "not found"));
+
+                let resp = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/javascript; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        }
+    });
+    (format!("http://127.0.0.1:{}", addr.port()), handle)
+}
+
+#[test]
+fn inline_javascript_changes_visible_dom_text() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <body>
+                <p id="msg">Initial text</p>
+                <script>
+                    document.getElementById("msg").textContent = "Updated by JS";
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let engine = test_engine();
+    let rendered = engine.render_html(html, Viewport::new(300.0, 120.0)).unwrap();
+
+    let msg_id = rendered.document.get_element_by_id("msg").unwrap();
+    assert_eq!(rendered.document.text_content(msg_id), "Updated by JS");
+    assert!(rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Updated by JS"));
+    assert!(!rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Initial text"));
+
+    assert_eq!(rendered.script_report.scripts_found, 1);
+    assert_eq!(rendered.script_report.scripts_executed, 1);
+    assert_eq!(rendered.script_report.scripts_failed, 0);
+    assert!(rendered.script_report.errors.is_empty());
+}
+
+#[test]
+fn javascript_created_attribute_changes_are_preserved() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <body>
+                <div id="card" data-state="initial">Card</div>
+                <script>
+                    const card = document.getElementById("card");
+                    card.setAttribute("data-state", "ready");
+                    card.setAttribute("data-owner", "orion");
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let rendered = render_html(html, Viewport::new(200.0, 100.0)).unwrap();
+    let card_id = rendered.document.get_element_by_id("card").unwrap();
+    let card_el = rendered.document.get(card_id).and_then(Node::as_element).unwrap();
+
+    assert_eq!(card_el.get_attribute("data-state"), Some("ready"));
+    assert_eq!(card_el.get_attribute("data-owner"), Some("orion"));
+    assert_eq!(rendered.script_report.scripts_executed, 1);
+}
+
+#[test]
+fn javascript_changes_affect_computed_styles_and_layout() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <head>
+                <style>
+                    body { margin: 0px; }
+                    #box {
+                        width: 40px;
+                        height: 20px;
+                        background-color: #ff0000;
+                    }
+                    #box.expanded {
+                        width: 140px;
+                        height: 70px;
+                        background-color: #00cc44;
+                    }
+                </style>
+            </head>
+            <body>
+                <div id="box">Box</div>
+                <script>
+                    document.getElementById("box").setAttribute("class", "expanded");
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let rendered = render_html(html, Viewport::new(200.0, 120.0)).unwrap();
+
+    let box_id = rendered.document.get_element_by_id("box").unwrap();
+    let box_style = rendered.styles.get(box_id).unwrap();
+    assert_eq!(box_style.background_color, Color::rgb(0x00, 0xcc, 0x44));
+
+    let box_layout = rendered.layout_tree.find_by_dom_node(box_id).unwrap();
+    assert_eq!(box_layout.dimensions.content.width, 140.0);
+    assert_eq!(box_layout.dimensions.content.height, 70.0);
+
+    assert!(rendered.display_list.commands().iter().any(|c| {
+        matches!(c, DisplayCommand::FillRect { color, .. } if *color == Color::rgb(0x00, 0xcc, 0x44))
+    }));
+    assert_eq!(
+        rendered.pixels.pixel(100, 50),
+        Some(Color::rgb(0x00, 0xcc, 0x44))
+    );
+}
+
+#[test]
+fn multiple_scripts_execute_in_document_order() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <head>
+                <script>var order = ["head"];</script>
+            </head>
+            <body>
+                <p id="out">pending</p>
+                <script>order.push("body-1");</script>
+                <script>
+                    order.push("body-2");
+                    document.getElementById("out").textContent = order.join(",");
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let rendered = render_html(html, Viewport::new(300.0, 120.0)).unwrap();
+    let out_id = rendered.document.get_element_by_id("out").unwrap();
+    assert_eq!(rendered.document.text_content(out_id), "head,body-1,body-2");
+    assert!(rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "head,body-1,body-2"));
+    assert_eq!(rendered.script_report.scripts_found, 3);
+    assert_eq!(rendered.script_report.scripts_executed, 3);
+    assert_eq!(rendered.script_report.scripts_failed, 0);
+}
+
+#[test]
+fn disabled_javascript_does_not_execute_scripts_and_preserves_rendering() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <head>
+                <style>
+                    body { margin: 0px; }
+                    #box { width: 50px; height: 25px; background-color: #ff0000; }
+                    #box.expanded { width: 150px; height: 80px; background-color: #00ff00; }
+                </style>
+            </head>
+            <body>
+                <div id="box"><p id="msg">Static text</p></div>
+                <script>
+                    document.getElementById("box").setAttribute("class", "expanded");
+                    document.getElementById("msg").textContent = "Mutated text";
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let options = RenderOptions {
+        viewport: Viewport::new(200.0, 120.0),
+        enable_javascript: false,
+        ..RenderOptions::default()
+    };
+    let rendered = render_html_with_options(html, &options).unwrap();
+
+    assert_eq!(rendered.script_report.scripts_found, 0);
+    assert_eq!(rendered.script_report.scripts_executed, 0);
+    assert_eq!(rendered.script_report.scripts_failed, 0);
+    assert!(rendered.script_report.errors.is_empty());
+
+    let msg_id = rendered.document.get_element_by_id("msg").unwrap();
+    assert_eq!(rendered.document.text_content(msg_id), "Static text");
+    assert!(rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "Static text"));
+
+    let box_id = rendered.document.get_element_by_id("box").unwrap();
+    let box_layout = rendered.layout_tree.find_by_dom_node(box_id).unwrap();
+    assert_eq!(box_layout.dimensions.content.width, 50.0);
+    assert_eq!(box_layout.dimensions.content.height, 25.0);
+    assert_eq!(rendered.pixels.pixel(10, 10), Some(Color::rgb(255, 0, 0)));
+    assert_ne!(rendered.pixels.pixel(100, 50), Some(Color::rgb(0, 255, 0)));
+}
+
+#[test]
+fn external_script_loading_respects_security_policy_and_limits() {
+    let (base, handle) = spawn_script_server(vec![
+        (
+            "/scripts/app.js",
+            "200 OK",
+            "document.getElementById('status').textContent = 'from-external';",
+        ),
+        (
+            "/scripts/oversized.js",
+            "200 OK",
+            "document.getElementById('status').textContent = 'should-not-run-because-too-large';",
+        ),
+        ("/scripts/missing.js", "404 Not Found", "not found"),
+    ]);
+
+    let loader = Arc::new(ResourceLoader::new(HttpClient::new(
+        HttpClientConfig::default(),
+    )));
+    let doc_url = Url::parse(&format!("{base}/index.html")).unwrap();
+
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <body>
+                <p id="status">pending</p>
+                <script src="scripts/app.js"></script>
+                <script src="scripts/oversized.js"></script>
+                <script src="scripts/missing.js"></script>
+                <script src="https://evil.example.net/steal.js"></script>
+            </body>
+        </html>
+    "#;
+
+    // Default policy rejects http:// scripts
+    let default_options = RenderOptions {
+        viewport: Viewport::new(300.0, 120.0),
+        document_url: Some(doc_url.clone()),
+        resource_loader: Some(loader.clone()),
+        ..RenderOptions::default()
+    };
+    let blocked_render = render_html_with_options(html, &default_options).unwrap();
+    let status_id = blocked_render.document.get_element_by_id("status").unwrap();
+    assert_eq!(blocked_render.document.text_content(status_id), "pending");
+    assert_eq!(blocked_render.script_report.scripts_found, 4);
+    assert_eq!(blocked_render.script_report.scripts_executed, 0);
+    assert_eq!(blocked_render.script_report.scripts_failed, 4);
+
+    // Allowing http:// on same origin with a strict size limit executes only app.js
+    let allowed_options = RenderOptions {
+        viewport: Viewport::new(300.0, 120.0),
+        document_url: Some(doc_url),
+        script_security_policy: ScriptSecurityPolicy {
+            allow_http: true,
+            allow_cross_origin: false,
+            max_script_bytes: 70,
+        },
+        resource_loader: Some(loader),
+        ..RenderOptions::default()
+    };
+    let rendered = render_html_with_options(html, &allowed_options).unwrap();
+    let status_id = rendered.document.get_element_by_id("status").unwrap();
+    assert_eq!(rendered.document.text_content(status_id), "from-external");
+    assert!(rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "from-external"));
+    assert_eq!(rendered.script_report.scripts_found, 4);
+    assert_eq!(rendered.script_report.scripts_executed, 1);
+    assert_eq!(rendered.script_report.scripts_failed, 3);
+    assert_eq!(rendered.script_report.errors.len(), 3);
+
+    handle.join().unwrap();
+}
+
+#[test]
+fn script_errors_do_not_prevent_subsequent_scripts_from_executing() {
+    let html = r#"
+        <!DOCTYPE html>
+        <html>
+            <body>
+                <p id="res">initial</p>
+                <script>var value = 42;</script>
+                <script>function (</script>
+                <script>throw new Error("boom");</script>
+                <script>while (true) {}</script>
+                <script>
+                    document.getElementById("res").textContent = "survived:" + value;
+                </script>
+            </body>
+        </html>
+    "#;
+
+    let options = RenderOptions {
+        viewport: Viewport::new(300.0, 120.0),
+        js_config: JsRuntimeConfig {
+            loop_iteration_limit: 200,
+            ..JsRuntimeConfig::default()
+        },
+        ..RenderOptions::default()
+    };
+
+    let rendered = render_html_with_options(html, &options).unwrap();
+    let res_id = rendered.document.get_element_by_id("res").unwrap();
+    assert_eq!(rendered.document.text_content(res_id), "survived:42");
+    assert!(rendered
+        .recorded_text
+        .iter()
+        .any(|t| t.text == "survived:42"));
+
+    assert_eq!(rendered.script_report.scripts_found, 5);
+    assert_eq!(rendered.script_report.scripts_executed, 2);
+    assert_eq!(rendered.script_report.scripts_failed, 3);
+    assert_eq!(rendered.script_report.errors.len(), 3);
 }
