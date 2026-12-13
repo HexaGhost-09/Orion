@@ -34,9 +34,17 @@ integration. Policy structs are declarations, not a security boundary.
 Not implemented: navigation sessions, input forwarding, permission/download callbacks,
 surface presentation, asynchronous lifecycle notifications, or ABI stability.
 
-## 1.0 — Stability work remains
+## 1.0 — Stability requirements documented; qualification pending
 
-These foundations do not make Orion 1.0-ready. Before stable release, the project
-still needs API versioning and compatibility guarantees, platform support policy,
-security review, fuzzing, release reproducibility, standards coverage reporting,
-performance baselines, and upgrade/migration documentation.
+The 1.0 requirements are now defined in:
+
+- [Stability and compatibility policy](STABILITY.md): release channels, SemVer,
+  public API guarantees, ABI limits, platform tiers, standards claims, reliability,
+  deprecation, migration, and 1.0 exit criteria.
+- [1.0 release checklist](RELEASE-CHECKLIST.md): evidence required for API,
+  platform, standards, security, build integrity, performance, and publication.
+- [Security policy](../SECURITY.md): vulnerability reporting, threat-model scope,
+  review gates, incident handling, and supported-version policy.
+
+This is documentation work only. No stable API guarantee is active, no security
+audit has been completed by this change, and Orion remains pre-alpha.
