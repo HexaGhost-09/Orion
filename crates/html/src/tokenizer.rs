@@ -1382,15 +1382,13 @@ impl<'a> Tokenizer<'a> {
         }
 
         let after_name = &after_slash[name_len..];
-        let mut idx = 0;
         for (byte_idx, ch) in after_name.char_indices() {
             if is_html_whitespace(ch) || ch == '/' {
                 continue;
             }
             if ch == '>' {
-                idx = byte_idx + 1;
                 if self.text_buf.is_empty() {
-                    self.pos += 1 + name_len + idx;
+                    self.pos += 1 + name_len + byte_idx + 1;
                     return Some(candidate.to_ascii_lowercase());
                 }
                 // Rewind before `<` so the caller flushes text first, then
