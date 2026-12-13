@@ -214,8 +214,12 @@ impl JsRuntime {
         let val = self.context.eval(src).map_err(|err| {
             let msg = err.to_string();
             let _ = self.logger.log_record(
-                &LogRecord::new(LogLevel::Warn, "orion::js", format!("script error in {name}: {msg}"))
-                    .with_field("script", name),
+                &LogRecord::new(
+                    LogLevel::Warn,
+                    "orion::js",
+                    format!("script error in {name}: {msg}"),
+                )
+                .with_field("script", name),
             );
             OrionError::new(
                 ErrorKind::Parse,

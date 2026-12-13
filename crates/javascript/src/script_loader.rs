@@ -26,11 +26,7 @@ impl Default for ScriptSecurityPolicy {
 
 impl ScriptSecurityPolicy {
     /// Resolves `raw_src` against `document_url` and validates it against this policy.
-    pub fn resolve_and_validate(
-        &self,
-        raw_src: &str,
-        document_url: Option<&Url>,
-    ) -> Result<Url> {
+    pub fn resolve_and_validate(&self, raw_src: &str, document_url: Option<&Url>) -> Result<Url> {
         let trimmed = raw_src.trim();
         if trimmed.is_empty() {
             return Err(OrionError::new(

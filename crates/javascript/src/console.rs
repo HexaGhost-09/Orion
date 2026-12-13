@@ -53,12 +53,9 @@ pub(crate) fn register_console(context: &mut Context) -> JsResult<()> {
         .function(error_fn, js_string!("error"), 0)
         .build();
 
-    context.global_object().set(
-        js_string!("console"),
-        console,
-        false,
-        context,
-    )?;
+    context
+        .global_object()
+        .set(js_string!("console"), console, false, context)?;
     // Ensure global `console` is writable/configurable like standard browser hosts.
     let _ = Attribute::WRITABLE;
     Ok(())

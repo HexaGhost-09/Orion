@@ -6,7 +6,10 @@ use std::rc::Rc;
 use boa_engine::object::builtins::JsArray;
 use boa_engine::object::ObjectInitializer;
 use boa_engine::property::Attribute;
-use boa_engine::{js_string, Context, JsArgs, JsNativeError, JsObject, JsResult, JsValue, NativeData, NativeFunction};
+use boa_engine::{
+    js_string, Context, JsArgs, JsNativeError, JsObject, JsResult, JsValue, NativeData,
+    NativeFunction,
+};
 use dom::{Document, Node, NodeId};
 use logging::Logger;
 
@@ -87,7 +90,10 @@ fn make_element_object(node_index: usize, context: &mut Context) -> JsObject {
     .to_js_function(context.realm());
 
     let text_setter = NativeFunction::from_copy_closure(move |_this, args, ctx| {
-        let new_text = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
+        let new_text = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>().cloned() else {
             return Ok(JsValue::undefined());
         };
@@ -109,7 +115,10 @@ fn make_element_object(node_index: usize, context: &mut Context) -> JsObject {
     .to_js_function(context.realm());
 
     let get_attr_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
-        let attr_name = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
+        let attr_name = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>() else {
             return Ok(JsValue::null());
         };
@@ -134,8 +143,14 @@ fn make_element_object(node_index: usize, context: &mut Context) -> JsObject {
                 .with_message("Element.setAttribute requires 2 arguments (name, value)")
                 .into());
         }
-        let attr_name = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
-        let attr_value = args.get_or_undefined(1).to_string(ctx)?.to_std_string_escaped();
+        let attr_name = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
+        let attr_value = args
+            .get_or_undefined(1)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>().cloned() else {
             return Ok(JsValue::undefined());
         };
@@ -204,7 +219,10 @@ pub(crate) fn register_dom(context: &mut Context) -> JsResult<()> {
     .to_js_function(context.realm());
 
     let get_by_id_fn = NativeFunction::from_fn_ptr(|_this, args, ctx| {
-        let id_str = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
+        let id_str = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>().cloned() else {
             return Ok(JsValue::null());
         };
@@ -216,7 +234,10 @@ pub(crate) fn register_dom(context: &mut Context) -> JsResult<()> {
     });
 
     let query_selector_fn = NativeFunction::from_fn_ptr(|_this, args, ctx| {
-        let selector = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
+        let selector = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>().cloned() else {
             return Ok(JsValue::null());
         };
@@ -228,7 +249,10 @@ pub(crate) fn register_dom(context: &mut Context) -> JsResult<()> {
     });
 
     let query_selector_all_fn = NativeFunction::from_fn_ptr(|_this, args, ctx| {
-        let selector = args.get_or_undefined(0).to_string(ctx)?.to_std_string_escaped();
+        let selector = args
+            .get_or_undefined(0)
+            .to_string(ctx)?
+            .to_std_string_escaped();
         let Some(host) = ctx.get_data::<HostState>().cloned() else {
             return Ok(JsArray::new(ctx).into());
         };

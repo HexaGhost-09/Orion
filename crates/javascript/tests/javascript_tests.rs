@@ -68,24 +68,16 @@ fn routes_console_output_to_orion_logger() {
 
     let records = sink.records().unwrap();
     assert!(records.iter().any(|r| {
-        r.target == "orion::js::console"
-            && r.level == LogLevel::Info
-            && r.message == "hello 42"
+        r.target == "orion::js::console" && r.level == LogLevel::Info && r.message == "hello 42"
     }));
     assert!(records.iter().any(|r| {
-        r.target == "orion::js::console"
-            && r.level == LogLevel::Info
-            && r.message == "starting"
+        r.target == "orion::js::console" && r.level == LogLevel::Info && r.message == "starting"
     }));
     assert!(records.iter().any(|r| {
-        r.target == "orion::js::console"
-            && r.level == LogLevel::Warn
-            && r.message == "careful"
+        r.target == "orion::js::console" && r.level == LogLevel::Warn && r.message == "careful"
     }));
     assert!(records.iter().any(|r| {
-        r.target == "orion::js::console"
-            && r.level == LogLevel::Error
-            && r.message == "broken"
+        r.target == "orion::js::console" && r.level == LogLevel::Error && r.message == "broken"
     }));
 }
 
@@ -124,15 +116,18 @@ fn looks_up_dom_elements_via_window_and_document() {
         JsValueSummary::String("BODY".to_owned())
     );
     assert_eq!(
-        rt.eval("document.getElementById('title').textContent").unwrap(),
+        rt.eval("document.getElementById('title').textContent")
+            .unwrap(),
         JsValueSummary::String("Welcome".to_owned())
     );
     assert_eq!(
-        rt.eval("document.querySelector('p.item').textContent").unwrap(),
+        rt.eval("document.querySelector('p.item').textContent")
+            .unwrap(),
         JsValueSummary::String("First".to_owned())
     );
     assert_eq!(
-        rt.eval("document.querySelectorAll('p.item').length").unwrap(),
+        rt.eval("document.querySelectorAll('p.item').length")
+            .unwrap(),
         JsValueSummary::Number(2.0)
     );
     assert_eq!(
