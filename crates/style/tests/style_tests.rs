@@ -144,3 +144,20 @@ fn child_combinator_does_not_match_deeper_descendants() {
     let deep = doc.get_element_by_id("deep").unwrap();
     assert_eq!(styles.get(deep).unwrap().color, Color::BLACK);
 }
+
+#[test]
+fn border_without_color_uses_final_cascaded_color() {
+    let html = "<!DOCTYPE html><html><body><p id=\"box\" class=\"card\">hi</p></body></html>";
+    let doc = parse_document(html);
+
+    let mut sheets = StylesheetSet::new();
+    sheets.add_author(parse_stylesheet(
+        "p { border: 1px solid; color: red; } #box { color: green; }",
+    ));
+    let styles = compute_styles(&doc, &sheets);
+
+    let box_el = doc.get_element_by_id("box").unwrap();
+    let style = styles.get(box_el).unwrap();
+    assert_eq!(style.color, Color::rgb(0, 128, 0));
+    assert_eq!(style.border.color, Color::rgb(0, 128, 0));
+}
