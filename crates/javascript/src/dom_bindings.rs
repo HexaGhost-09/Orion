@@ -456,7 +456,6 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
         .function(query_selector_all_fn, js_string!("querySelectorAll"), 1)
         .build();
 
-
     let set_timeout_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
         let Some(function) = args.get_or_undefined(0).as_object().cloned() else {
             return Err(JsNativeError::typ()
