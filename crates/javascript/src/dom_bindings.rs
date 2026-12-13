@@ -2,6 +2,7 @@
 
 use std::cell::{Ref, RefCell, RefMut};
 use std::collections::HashMap;
+use std::time::Duration;
 use std::rc::Rc;
 
 use boa_engine::object::builtins::JsArray;
@@ -15,6 +16,14 @@ use dom::{Document, DomEvent, EventRegistry, EventTargetId, Node, NodeId};
 use logging::Logger;
 
 use crate::events::{attach_event_target_methods, register_event_constructor};
+use crate::scheduler::{TaskScheduler, TimerId};
+
+#[derive(Debug, Clone)]
+pub(crate) struct TimerCallback {
+    pub(crate) function: JsObject,
+    pub(crate) args: Vec<JsValue>,
+    pub(crate) repeating: bool,
+}
 
 /// Host-defined state bound to a [`crate::JsRuntime`] without exposing Boa types.
 #[derive(Debug, Clone)]
@@ -27,6 +36,8 @@ pub(crate) struct HostState {
     event_id_symbol: JsSymbol,
     roots_symbol: JsSymbol,
     element_cache: Rc<RefCell<HashMap<usize, JsObject>>>,
+    scheduler: Rc<RefCell<TaskScheduler>>,
+    timer_callbacks: Rc<RefCell<HashMap<TimerId, TimerCallback>>>,
 }
 
 impl HostState {
@@ -42,6 +53,8 @@ impl HostState {
             roots_symbol: JsSymbol::new(Some(js_string!("orion.gcRoots")))
                 .expect("symbol creation should succeed"),
             element_cache: Rc::new(RefCell::new(HashMap::new())),
+            scheduler: Rc::new(RefCell::new(TaskScheduler::new())),
+            timer_callbacks: Rc::new(RefCell::new(HashMap::new())),
         }
     }
 
@@ -83,6 +96,29 @@ impl HostState {
 
     pub(crate) fn unregister_event_object(&self, id: u64) {
         self.event_objects.borrow_mut().remove(&id);
+    }
+ 
+    pub(crate) fn schedule_timer(&self, function: JsObject, args: Vec<JsValue>, delay: Duration, repeating: bool) -> Option<TimerId> {
+        let id = if repeating { self.scheduler.borrow_mut().schedule_interval(delay) } else { self.scheduler.borrow_mut().schedule_timeout(delay) }?;
+        self.timer_callbacks.borrow_mut().insert(id, TimerCallback { function, args, repeating });
+        Some(id)
+    }
+    pub(crate) fn cancel_timer(&self, id: TimerId) {
+        self.scheduler.borrow_mut().cancel(id);
+        self.timer_callbacks.borrow_mut().remove(&id);
+    }
+    pub(crate) fn timer_callback(&self, id: TimerId) -> Option<TimerCallback> {
+        self.timer_callbacks.borrow().get(&id).cloned()
+    }
+    pub(crate) fn remove_timer_callback(&self, id: TimerId) { self.timer_callbacks.borrow_mut().remove(&id); }
+    pub(crate) fn take_ready_timers(&self, limit: usize) -> Vec<TimerId> {
+        self.scheduler.borrow_mut().take_ready(limit).into_iter().map(|task| task.id).collect()
+    }
+    pub(crate) fn advance_timer_clock(&self, elapsed: Duration) { self.scheduler.borrow_mut().advance_by(elapsed); }
+    pub(crate) fn pending_timer_count(&self) -> usize { self.scheduler.borrow().pending_count() }
+    pub(crate) fn shutdown_timers(&self) {
+        self.scheduler.borrow_mut().shutdown();
+        self.timer_callbacks.borrow_mut().clear();
     }
 }
 
@@ -385,6 +421,44 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
         .function(query_selector_all_fn, js_string!("querySelectorAll"), 1)
         .build();
 
+
+    let set_timeout_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
+        let Some(function) = args.get_or_undefined(0).as_object().cloned() else {
+            return Err(JsNativeError::typ().with_message("setTimeout callback must be callable").into());
+        };
+        if !function.is_callable() {
+            return Err(JsNativeError::typ().with_message("setTimeout callback must be callable").into());
+        }
+        let delay = args.get_or_undefined(1).to_number(ctx)?;
+        let delay_ms = if delay.is_finite() { delay.max(0.0).min(i32::MAX as f64) as u64 } else { 0 };
+        let callback_args = (2..args.len()).map(|index| args.get_or_undefined(index).clone()).collect();
+        let id = with_host_state(runtime_id, |host| host.schedule_timer(function, callback_args, Duration::from_millis(delay_ms), false)).flatten().unwrap_or(0);
+        Ok(JsValue::from(id as f64))
+    });
+    let set_interval_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
+        let Some(function) = args.get_or_undefined(0).as_object().cloned() else {
+            return Err(JsNativeError::typ().with_message("setInterval callback must be callable").into());
+        };
+        if !function.is_callable() {
+            return Err(JsNativeError::typ().with_message("setInterval callback must be callable").into());
+        }
+        let delay = args.get_or_undefined(1).to_number(ctx)?;
+        let delay_ms = if delay.is_finite() { delay.max(0.0).min(i32::MAX as f64) as u64 } else { 0 };
+        let callback_args = (2..args.len()).map(|index| args.get_or_undefined(index).clone()).collect();
+        let id = with_host_state(runtime_id, |host| host.schedule_timer(function, callback_args, Duration::from_millis(delay_ms), true)).flatten().unwrap_or(0);
+        Ok(JsValue::from(id as f64))
+    });
+    let clear_timeout_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
+        let id = args.get_or_undefined(0).to_number(ctx)?;
+        if id.is_finite() && id >= 0.0 { with_host_state(runtime_id, |host| host.cancel_timer(id as u64)); }
+        Ok(JsValue::undefined())
+    });
+    let clear_interval_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
+        let id = args.get_or_undefined(0).to_number(ctx)?;
+        if id.is_finite() && id >= 0.0 { with_host_state(runtime_id, |host| host.cancel_timer(id as u64)); }
+        Ok(JsValue::undefined())
+    });
+
     let global = context.global_object();
     if let Some(roots_sym) = with_host_state(runtime_id, |host| host.roots_symbol.clone()) {
         let roots = JsArray::new(context);
@@ -400,5 +474,9 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
 
     global.set(js_string!("document"), document, false, context)?;
     global.set(js_string!("window"), global.clone(), false, context)?;
+    global.set(js_string!("setTimeout"), set_timeout_fn.to_js_function(context.realm()), false, context)?;
+    global.set(js_string!("clearTimeout"), clear_timeout_fn.to_js_function(context.realm()), false, context)?;
+    global.set(js_string!("setInterval"), set_interval_fn.to_js_function(context.realm()), false, context)?;
+    global.set(js_string!("clearInterval"), clear_interval_fn.to_js_function(context.realm()), false, context)?;
     Ok(())
 }

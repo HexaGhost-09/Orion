@@ -18,7 +18,9 @@
 //!   `<script src="...">` elements via [`network::ResourceLoader`].
 //!
 //! ## Currently Unsupported
-//! - Event loop, `setTimeout`/`setInterval`, `Promise` microtask draining across host ticks, and `fetch`.
+//! - Non-blocking timer scheduling through `setTimeout`/`clearTimeout` and
+//!   `setInterval`/`clearInterval`, with Boa Promise-job checkpoints.
+//! - Host-driven event-loop polling; full HTML event-loop conformance is deferred.
 //! - Node creation/mutation (`createElement`, `appendChild`, `innerHTML`).
 //! - Keyboard/pointer browser UI input events and `async`/`defer`/ES module scripts.
 
@@ -26,7 +28,8 @@ pub mod console;
 pub mod dom_bindings;
 pub mod events;
 pub mod runtime;
+pub mod scheduler;
 pub mod script_loader;
 
-pub use runtime::{JsRuntime, JsRuntimeConfig, JsValueSummary};
+pub use runtime::{EventLoopReport, JsRuntime, JsRuntimeConfig, JsValueSummary, MAX_TASKS_PER_POLL};
 pub use script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};

@@ -512,3 +512,40 @@ fn runtime_dispatches_events_after_script_execution_and_rejects_after_shutdown()
     assert_eq!(err.kind(), ErrorKind::Lifecycle);
     assert_eq!(err.code(), "ORION_JS_NOT_RUNNING");
 }
+
+
+#[test]
+fn timeout_runs_with_arguments_and_promise_microtasks_drain() {
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::new(logger).unwrap();
+    rt.eval("globalThis.order = []; setTimeout((a, b) => order.push(a + b), 10, 'Or', 'ion'); Promise.resolve().then(() => order.push('micro'));").unwrap();
+    assert_eq!(rt.eval("order.join(',')").unwrap(), JsValueSummary::String("micro".to_owned()));
+    rt.advance_time(std::time::Duration::from_millis(10));
+    assert_eq!(rt.poll_event_loop().unwrap().tasks_executed, 1);
+    assert_eq!(rt.eval("order.join(',')").unwrap(), JsValueSummary::String("micro,Orion".to_owned()));
+}
+
+#[test]
+fn clear_timeout_and_clear_interval_prevent_callbacks() {
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::new(logger).unwrap();
+    rt.eval("globalThis.count = 0; const once = setTimeout(() => count++, 1); clearTimeout(once); const every = setInterval(() => count++, 1); clearInterval(every);").unwrap();
+    rt.advance_time(std::time::Duration::from_millis(10));
+    assert_eq!(rt.poll_event_loop().unwrap().tasks_executed, 0);
+    assert_eq!(rt.eval("count").unwrap(), JsValueSummary::Number(0.0));
+}
+
+#[test]
+fn interval_repeats_and_runtime_shutdown_cancels_pending_work() {
+    let (logger, _) = test_logger();
+    let mut rt = JsRuntime::new(logger).unwrap();
+    rt.eval("globalThis.count = 0; globalThis.interval = setInterval(() => count++, 5);").unwrap();
+    rt.advance_time(std::time::Duration::from_millis(5));
+    assert_eq!(rt.poll_event_loop().unwrap().tasks_executed, 1);
+    rt.advance_time(std::time::Duration::from_millis(5));
+    assert_eq!(rt.poll_event_loop().unwrap().tasks_executed, 1);
+    assert_eq!(rt.eval("count").unwrap(), JsValueSummary::Number(2.0));
+    rt.eval("setTimeout(() => count++, 0);").unwrap();
+    rt.shutdown();
+    assert!(rt.poll_event_loop().is_err());
+}

@@ -251,6 +251,12 @@ impl Engine {
         runtime.dispatch_event(target, event)
     }
 
+    /// Polls an active JavaScript runtime's event loop without blocking the engine thread.
+    pub fn poll_event_loop(&self, runtime: &mut JsRuntime) -> Result<javascript::EventLoopReport> {
+        self.state.require_running("poll_event_loop")?;
+        runtime.poll_event_loop()
+    }
+
     /// Renders an already-parsed (and potentially script-mutated) [`Document`] without
     /// re-running `<script>` elements, keeping an active [`JsRuntime`] alive across events.
     pub fn render_document(

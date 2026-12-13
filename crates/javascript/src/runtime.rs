@@ -4,6 +4,7 @@ use std::cell::{Ref, RefCell, RefMut};
 use std::fmt;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use boa_engine::{Context, JsValue, Source};
 use dom::{Document, DomEvent, EventTargetId, Node};
@@ -18,6 +19,18 @@ use crate::dom_bindings::{
 };
 use crate::events::{build_js_event, dispatch_event_in_context};
 use crate::script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};
+
+/// Maximum timer tasks executed during one non-blocking host poll.
+pub const MAX_TASKS_PER_POLL: usize = 1_000;
+
+/// Summary returned by one event-loop poll.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EventLoopReport {
+    pub tasks_executed: usize,
+    pub tasks_failed: usize,
+    pub pending_tasks: usize,
+    pub execution_limit_reached: bool,
+}
 
 static NEXT_RUNTIME_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -244,6 +257,7 @@ impl JsRuntime {
             }
         }
 
+        self.drain_microtasks()?;
         *event = event_rc.borrow().clone();
         Ok(not_canceled)
     }
@@ -281,6 +295,7 @@ impl JsRuntime {
             )
         })?;
 
+        self.drain_microtasks()?;
         self.summarize_value(&val)
     }
 
@@ -402,10 +417,52 @@ impl JsRuntime {
         Ok(report)
     }
 
+
+    /// Advances the scheduler clock without sleeping; intended for deterministic tests.
+    pub fn advance_time(&mut self, elapsed: Duration) {
+        if self.running { with_host_state(self.runtime_id, |host| host.advance_timer_clock(elapsed)); }
+    }
+
+    /// Executes eligible timers without blocking the calling/rendering thread.
+    pub fn poll_event_loop(&mut self) -> Result<EventLoopReport> {
+        if !self.running {
+            return Err(OrionError::new(ErrorKind::Lifecycle, "ORION_JS_NOT_RUNNING", "cannot poll event loop after JavaScript runtime shutdown"));
+        }
+        let mut report = EventLoopReport::default();
+        while report.tasks_executed + report.tasks_failed < MAX_TASKS_PER_POLL {
+            let ready = with_host_state(self.runtime_id, |host| host.take_ready_timers(1)).unwrap_or_default();
+            let Some(id) = ready.first().copied() else { break };
+            let callback = with_host_state(self.runtime_id, |host| host.timer_callback(id)).flatten();
+            let Some(callback) = callback else { continue };
+            if !callback.repeating { with_host_state(self.runtime_id, |host| host.remove_timer_callback(id)); }
+            match callback.function.call(&JsValue::undefined(), &callback.args, &mut self.context) {
+                Ok(_) => report.tasks_executed += 1,
+                Err(err) => {
+                    report.tasks_failed += 1;
+                    let _ = self.logger.log_record(&LogRecord::new(LogLevel::Warn, "orion::js", format!("timer callback failed: {err}")));
+                }
+            }
+            if let Err(err) = self.drain_microtasks() {
+                report.tasks_failed += 1;
+                let _ = self.logger.log_record(&LogRecord::new(LogLevel::Warn, "orion::js", format!("microtask checkpoint failed: {err}")));
+            }
+        }
+        report.execution_limit_reached = report.tasks_executed + report.tasks_failed >= MAX_TASKS_PER_POLL;
+        report.pending_tasks = with_host_state(self.runtime_id, |host| host.pending_timer_count()).unwrap_or(0);
+        Ok(report)
+    }
+
+    fn drain_microtasks(&mut self) -> Result<()> {
+        self.context.run_jobs().map_err(|err| OrionError::new(
+            ErrorKind::Internal, "ORION_JS_MICROTASK_ERROR", format!("Promise microtask checkpoint failed: {err}")
+        ))
+    }
+
     /// Shuts down the JavaScript runtime and prevents further script evaluation.
     pub fn shutdown(&mut self) {
         if self.running {
             self.running = false;
+            with_host_state(self.runtime_id, |host| host.shutdown_timers());
             self.context.clear_kept_objects();
             remove_host_state(self.runtime_id);
             let _ = self.logger.log_record(&LogRecord::new(
