@@ -489,7 +489,7 @@ pub(crate) fn register_dom(context: &mut Context, runtime_id: u64) -> JsResult<(
         Ok(JsValue::from(id as f64))
     });
     let set_interval_fn = NativeFunction::from_copy_closure(move |_this, args, ctx| {
-        let Some(function) = args.get_or_undefined(0).as_object().cloned() else {
+        let Some(function) = args.get_or_undefined(0).as_object() else {
             return Err(JsNativeError::typ()
                 .with_message("setInterval callback must be callable")
                 .into());
