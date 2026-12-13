@@ -133,6 +133,8 @@ The current `browser` binary is a command-line development harness. Native windo
 - [Development roadmap](docs/ROADMAP.md)
 - [0.7–1.0 foundation interfaces](docs/FOUNDATION-0.7-1.0.md)
 - [Standards and testing strategy](docs/STANDARDS.md)
+- [Stability and compatibility policy](docs/STABILITY.md)
+- [1.0 release checklist](docs/RELEASE-CHECKLIST.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
