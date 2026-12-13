@@ -13,6 +13,9 @@ pub use config::EngineConfig;
 pub use diagnostics::{EngineDiagnostics, SubsystemSnapshot};
 pub use engine::{Engine, EngineBuilder, EngineId};
 pub use error::{ErrorKind, OrionError, Result};
+pub use javascript::{
+    JsRuntime, JsRuntimeConfig, JsValueSummary, ScriptExecutionReport, ScriptSecurityPolicy,
+};
 pub use layout::Viewport;
 pub use lifecycle::EngineState;
 pub use logging::{LogFormat, LogLevel, Logger};

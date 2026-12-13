@@ -180,3 +180,18 @@ fn engine_rejects_rendering_after_shutdown() {
     assert_eq!(err.kind(), ErrorKind::Lifecycle);
     assert_eq!(err.code(), "ORION_ENGINE_NOT_RUNNING");
 }
+
+#[test]
+fn engine_creates_js_runtime_and_rejects_after_shutdown() {
+    let mut engine = test_engine();
+    let mut js = engine.create_js_runtime().unwrap();
+    assert_eq!(
+        js.eval("6 * 7").unwrap(),
+        core::JsValueSummary::Number(42.0)
+    );
+
+    engine.shutdown().unwrap();
+    let err = engine.create_js_runtime().unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Lifecycle);
+    assert_eq!(err.code(), "ORION_ENGINE_NOT_RUNNING");
+}

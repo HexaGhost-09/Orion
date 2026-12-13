@@ -6,6 +6,7 @@ use std::time::Instant;
 use config::EngineConfig;
 use dom::Document;
 use error::{ErrorKind, OrionError, Result};
+use javascript::{JsRuntime, JsRuntimeConfig, ScriptSecurityPolicy};
 use layout::Viewport;
 use logging::{set_global_logger, LogLevel, LogRecord, Logger};
 use platform::{initialize_platform, PlatformInfo};
@@ -216,6 +217,26 @@ impl Engine {
     pub fn parse_url(&self, input: &str) -> Result<Url> {
         self.state.require_running("parse_url")?;
         Url::parse(input)
+    }
+
+    /// Creates a new isolated [`JsRuntime`] bound to an empty document while the engine is running.
+    pub fn create_js_runtime(&self) -> Result<JsRuntime> {
+        self.create_js_runtime_for_document(
+            Document::new(),
+            JsRuntimeConfig::default(),
+            ScriptSecurityPolicy::default(),
+        )
+    }
+
+    /// Creates a new isolated [`JsRuntime`] bound to `document` while the engine is running.
+    pub fn create_js_runtime_for_document(
+        &self,
+        document: Document,
+        config: JsRuntimeConfig,
+        security_policy: ScriptSecurityPolicy,
+    ) -> Result<JsRuntime> {
+        self.state.require_running("create_js_runtime")?;
+        JsRuntime::with_document(document, self.logger.clone(), config, security_policy)
     }
 
     /// Renders an HTML document through the integrated DOM, CSS, style, layout,

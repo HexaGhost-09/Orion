@@ -18,6 +18,8 @@ pub enum ResourceKind {
     Image,
     /// Web font asset (`font/*`).
     Font,
+    /// JavaScript source (`application/javascript`).
+    Script,
 }
 
 impl ResourceKind {
@@ -29,6 +31,7 @@ impl ResourceKind {
             Self::CssStylesheet => "text/css,*/*;q=0.1",
             Self::Image => "image/png,image/jpeg,image/webp,image/*;q=0.8,*/*;q=0.5",
             Self::Font => "font/woff2,font/woff,font/ttf,*/*;q=0.5",
+            Self::Script => "application/javascript,text/javascript,*/*;q=0.1",
         }
     }
 }

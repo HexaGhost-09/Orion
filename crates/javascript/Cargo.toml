@@ -1,0 +1,21 @@
+[package]
+name = "javascript"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sandboxed Rust-native JavaScript runtime and DOM bindings for Orion"
+
+[dependencies]
+boa_engine = "0.21"
+dom = { path = "../dom" }
+error = { path = "../error" }
+logging = { path = "../logging" }
+network = { path = "../network" }
+url = { path = "../url" }
+
+[dev-dependencies]
+html = { path = "../html" }
+
+[lints]
+workspace = true

@@ -12,6 +12,7 @@ css = { path = "../css" }
 dom = { path = "../dom" }
 error = { path = "../error" }
 html = { path = "../html" }
+javascript = { path = "../javascript" }
 layout = { path = "../layout" }
 logging = { path = "../logging" }
 paint = { path = "../paint" }
