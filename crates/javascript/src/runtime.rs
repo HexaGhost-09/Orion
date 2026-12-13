@@ -13,7 +13,9 @@ use network::{ResourceKind, ResourceLoader};
 use url::Url;
 
 use crate::console::register_console;
-use crate::dom_bindings::{register_dom, register_host_state, remove_host_state, with_host_state, HostState};
+use crate::dom_bindings::{
+    register_dom, register_host_state, remove_host_state, with_host_state, HostState,
+};
 use crate::events::{build_js_event, dispatch_event_in_context};
 use crate::script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};
 
@@ -211,11 +213,7 @@ impl JsRuntime {
     ///
     /// Returns `Ok(true)` if `event.preventDefault()` was not called on a cancelable
     /// event, or `Ok(false)` if the event was canceled.
-    pub fn dispatch_event(
-        &mut self,
-        target: EventTargetId,
-        event: &mut DomEvent,
-    ) -> Result<bool> {
+    pub fn dispatch_event(&mut self, target: EventTargetId, event: &mut DomEvent) -> Result<bool> {
         if !self.running {
             return Err(OrionError::new(
                 ErrorKind::Lifecycle,

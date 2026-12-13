@@ -486,11 +486,15 @@ fn runtime_dispatches_events_after_script_execution_and_rejects_after_shutdown()
     rt.execute_document_scripts(None, None).unwrap();
 
     let mut ev1 = DomEvent::new("click", true, true);
-    assert!(rt.dispatch_event(EventTargetId::Node(btn_id), &mut ev1).unwrap());
+    assert!(rt
+        .dispatch_event(EventTargetId::Node(btn_id), &mut ev1)
+        .unwrap());
     assert_eq!(rt.document().text_content(btn_id), "clicked:1");
 
     let mut ev2 = DomEvent::new("click", true, true);
-    assert!(rt.dispatch_event(EventTargetId::Node(btn_id), &mut ev2).unwrap());
+    assert!(rt
+        .dispatch_event(EventTargetId::Node(btn_id), &mut ev2)
+        .unwrap());
     assert_eq!(rt.document().text_content(btn_id), "clicked:2");
 
     // Invalid JS dispatchEvent argument throws TypeError

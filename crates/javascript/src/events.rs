@@ -290,7 +290,10 @@ pub(crate) fn attach_event_target_methods(
         if callback_val.is_null_or_undefined() {
             return Ok(JsValue::undefined());
         }
-        let Some(callback_obj) = callback_val.as_object().filter(|o| o.is_callable()).cloned()
+        let Some(callback_obj) = callback_val
+            .as_object()
+            .filter(|o| o.is_callable())
+            .cloned()
         else {
             return Err(JsNativeError::typ()
                 .with_message("Event listener callback must be a function")
@@ -340,12 +343,7 @@ pub(crate) fn attach_event_target_methods(
     .to_js_function(context.realm());
 
     target_obj.set(js_string!("addEventListener"), add_fn, false, context)?;
-    target_obj.set(
-        js_string!("removeEventListener"),
-        remove_fn,
-        false,
-        context,
-    )?;
+    target_obj.set(js_string!("removeEventListener"), remove_fn, false, context)?;
     target_obj.set(js_string!("dispatchEvent"), dispatch_fn, false, context)?;
     Ok(())
 }
@@ -423,8 +421,10 @@ pub(crate) fn dispatch_event_in_context(
     event_obj: &JsObject,
     context: &mut Context,
 ) -> bool {
-    let path = with_host_state(runtime_id, |host| propagation_path(&host.document(), target))
-        .unwrap_or_else(|| vec![target]);
+    let path = with_host_state(runtime_id, |host| {
+        propagation_path(&host.document(), target)
+    })
+    .unwrap_or_else(|| vec![target]);
 
     event_rc.borrow_mut().target = Some(target);
 
