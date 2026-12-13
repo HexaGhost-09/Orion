@@ -1,6 +1,6 @@
 //! WHATWG-inspired HTML tree construction (§13.2.6).
 
-use dom::{Attribute, Document, NodeId, NodeKind};
+use dom::{Attribute, Document, NodeId};
 
 use crate::tokenizer::{ParseError, Token, Tokenizer, TokenizerState};
 
