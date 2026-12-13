@@ -3,6 +3,7 @@
 use std::cell::{Ref, RefCell, RefMut};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use boa_engine::{Context, JsValue, Source};
 use dom::{Document, Node};
@@ -12,8 +13,10 @@ use network::{ResourceKind, ResourceLoader};
 use url::Url;
 
 use crate::console::register_console;
-use crate::dom_bindings::{register_dom, HostState};
+use crate::dom_bindings::{register_dom, register_host_state, remove_host_state, HostState};
 use crate::script_loader::{ScriptExecutionReport, ScriptSecurityPolicy};
+
+static NEXT_RUNTIME_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Execution and resource limits for a [`JsRuntime`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +71,7 @@ impl fmt::Display for JsValueSummary {
 
 /// Isolated, Boa-backed JavaScript execution runtime bound to an Orion [`Document`].
 pub struct JsRuntime {
+    runtime_id: u64,
     context: Context,
     document: Rc<RefCell<Document>>,
     logger: Logger,
@@ -124,17 +128,20 @@ impl JsRuntime {
             .runtime_limits_mut()
             .set_stack_size_limit(config.stack_size_limit);
 
+        let runtime_id = NEXT_RUNTIME_ID.fetch_add(1, Ordering::Relaxed);
         let shared_doc = Rc::new(RefCell::new(document));
-        context.insert_data(HostState::new(shared_doc.clone(), logger.clone()));
+        register_host_state(runtime_id, HostState::new(shared_doc.clone(), logger.clone()));
 
-        register_console(&mut context).map_err(|err| {
+        register_console(&mut context, runtime_id).map_err(|err| {
+            remove_host_state(runtime_id);
             OrionError::new(
                 ErrorKind::Internal,
                 "ORION_JS_INIT_CONSOLE",
                 format!("failed to register JS console API: {err}"),
             )
         })?;
-        register_dom(&mut context).map_err(|err| {
+        register_dom(&mut context, runtime_id).map_err(|err| {
+            remove_host_state(runtime_id);
             OrionError::new(
                 ErrorKind::Internal,
                 "ORION_JS_INIT_DOM",
@@ -149,6 +156,7 @@ impl JsRuntime {
         ));
 
         Ok(Self {
+            runtime_id,
             context,
             document: shared_doc,
             logger,
@@ -354,6 +362,7 @@ impl JsRuntime {
         if self.running {
             self.running = false;
             self.context.clear_kept_objects();
+            remove_host_state(self.runtime_id);
             let _ = self.logger.log_record(&LogRecord::new(
                 LogLevel::Debug,
                 "orion::js",
