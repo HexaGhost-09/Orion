@@ -1,0 +1,10 @@
+[package]
+name = "orion-dom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Early document model for Orion"
+
+[lints]
+workspace = true
