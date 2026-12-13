@@ -1,4 +1,4 @@
-//! `console` API bindings forwarding JavaScript log calls to Orion's [`Logger`].
+//! `console` API bindings forwarding JavaScript log calls to Orion's [`logging::Logger`].
 
 use boa_engine::object::ObjectInitializer;
 use boa_engine::{js_string, Context, JsResult, JsValue, NativeFunction};
