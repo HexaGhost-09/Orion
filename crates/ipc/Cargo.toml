@@ -1,0 +1,10 @@
+[package]
+name = "ipc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Versioned and bounded inter-process message contracts for Orion"
+
+[lints]
+workspace = true
