@@ -16,7 +16,9 @@ use dom::Document;
 use error::Result;
 use html::{parse_document_with_errors, ParseError as HtmlParseError};
 use layout::{layout_document, LayoutTree, Viewport};
-use paint::{build_display_list, DisplayList, PixelBuffer, RecordedTextDraw, RenderBackend, SoftwareBackend};
+use paint::{
+    build_display_list, DisplayList, PixelBuffer, RecordedTextDraw, RenderBackend, SoftwareBackend,
+};
 use style::{compute_styles, StyleMap, StylesheetSet};
 
 /// Configuration options for [`render_html_with_options`].

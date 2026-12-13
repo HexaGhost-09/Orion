@@ -83,22 +83,21 @@ fn renders_headings_paragraphs_colors_backgrounds_and_box_layout() {
     assert_eq!(card_box.dimensions.content.height, 60.0);
 
     // Display list contains background fills, border draw, and text commands
-    assert!(rendered
-        .display_list
-        .commands()
-        .iter()
-        .any(|c| matches!(c, DisplayCommand::FillRect { color, .. } if *color == Color::rgb(255, 0, 0))));
-    assert!(rendered
-        .display_list
-        .commands()
-        .iter()
-        .any(|c| matches!(c, DisplayCommand::DrawBorder { color, .. } if *color == Color::rgb(0, 0, 255))));
+    assert!(rendered.display_list.commands().iter().any(
+        |c| matches!(c, DisplayCommand::FillRect { color, .. } if *color == Color::rgb(255, 0, 0))
+    ));
+    assert!(rendered.display_list.commands().iter().any(
+        |c| matches!(c, DisplayCommand::DrawBorder { color, .. } if *color == Color::rgb(0, 0, 255))
+    ));
 
     // SoftwareBackend pixels: body background, card border, card interior fill
     let card_rect = card_box.dimensions.border_box();
     let bx = card_rect.x as u32;
     let by = card_rect.y as u32;
-    assert_eq!(rendered.pixels.pixel(0, 0), Some(Color::rgb(0xf0, 0xf0, 0xf0)));
+    assert_eq!(
+        rendered.pixels.pixel(0, 0),
+        Some(Color::rgb(0xf0, 0xf0, 0xf0))
+    );
     assert_eq!(rendered.pixels.pixel(bx, by), Some(Color::rgb(0, 0, 255)));
     assert_eq!(
         rendered.pixels.pixel(bx + 6, by + 6),
@@ -109,7 +108,9 @@ fn renders_headings_paragraphs_colors_backgrounds_and_box_layout() {
     assert!(rendered
         .recorded_text
         .iter()
-        .any(|t| t.text == "Orion Title" && t.color == Color::rgb(0x11, 0x22, 0x33) && t.font_size_px == 32.0));
+        .any(|t| t.text == "Orion Title"
+            && t.color == Color::rgb(0x11, 0x22, 0x33)
+            && t.font_size_px == 32.0));
     assert!(rendered
         .recorded_text
         .iter()
