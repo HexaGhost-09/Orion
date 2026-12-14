@@ -182,3 +182,13 @@ fn handles_empty_and_edge_case_inputs() {
         NodeKind::Comment(_)
     ));
 }
+
+#[test]
+fn closes_previous_list_item_even_when_it_contains_nested_elements() {
+    let doc = parse_fragment("<ul><li><div>First</div><li><span>Second</span></ul>");
+    let items = doc.query_selector_all("ul li");
+    assert_eq!(items.len(), 2);
+    assert_eq!(doc.text_content(items[0]), "First");
+    assert_eq!(doc.text_content(items[1]), "Second");
+    assert_eq!(doc.parent(items[0]), doc.parent(items[1]));
+}
