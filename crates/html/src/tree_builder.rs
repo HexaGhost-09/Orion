@@ -560,8 +560,10 @@ impl TreeBuilder {
                             }
                             self.insert_element_and_push(&name, attributes);
                         } else if matches!(name.as_str(), "tbody" | "thead" | "tfoot") {
-                            if matches!(self.current_tag_name(), Some("tbody" | "thead" | "tfoot")) {
-                                let current = self.current_tag_name().unwrap_or_default().to_owned();
+                            if matches!(self.current_tag_name(), Some("tbody" | "thead" | "tfoot"))
+                            {
+                                let current =
+                                    self.current_tag_name().unwrap_or_default().to_owned();
                                 self.close_element_by_name(&current);
                             }
                             self.insert_element_and_push(&name, attributes);
