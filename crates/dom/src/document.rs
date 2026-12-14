@@ -255,6 +255,106 @@ impl Document {
         Ok(())
     }
 
+    /// Inserts `child` as the first child of `parent`.
+    pub fn prepend_child(&mut self, parent: NodeId, child: NodeId) -> Result<()> {
+        if let Some(first) = self.first_child(parent) {
+            self.insert_before(parent, child, first)
+        } else {
+            self.append_child(parent, child)
+        }
+    }
+
+    /// Replaces `old_child` with `new_child` and returns the detached old node.
+    pub fn replace_child(
+        &mut self,
+        parent: NodeId,
+        new_child: NodeId,
+        old_child: NodeId,
+    ) -> Result<NodeId> {
+        self.validate_parent_child(parent, new_child)?;
+        let old_index = self.nodes[parent.0]
+            .children
+            .iter()
+            .position(|&child| child == old_child)
+            .ok_or_else(|| OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_NOT_FOUND",
+                "old_child is not a child of parent",
+            ))?;
+
+        if new_child == old_child {
+            return Ok(old_child);
+        }
+
+        self.detach_from_parent(new_child);
+        let index = self.nodes[parent.0]
+            .children
+            .iter()
+            .position(|&child| child == old_child)
+            .unwrap_or(old_index);
+        self.nodes[parent.0].children[index] = new_child;
+        self.nodes[new_child.0].parent = Some(parent);
+        self.nodes[old_child.0].parent = None;
+        Ok(old_child)
+    }
+
+    /// Creates a detached copy of `node`; descendants are copied when `deep` is true.
+    pub fn clone_node(&mut self, node: NodeId, deep: bool) -> Result<NodeId> {
+        let source = self.get(node).ok_or_else(|| OrionError::new(
+            ErrorKind::Internal,
+            "ORION_DOM_NOT_FOUND",
+            format!("node {} does not exist", node.index()),
+        ))?;
+        let kind = source.kind.clone();
+        let children = if deep { source.children.clone() } else { Vec::new() };
+        let clone = self.alloc_node(kind);
+
+        for child in children {
+            let child_clone = self.clone_node(child, true)?;
+            self.append_child(clone, child_clone)?;
+        }
+        Ok(clone)
+    }
+
+    /// Merges adjacent text nodes and removes empty text nodes below `root`.
+    ///
+    /// This is the DOM `Node.normalize()` operation. The root node itself is retained.
+    pub fn normalize(&mut self, root: NodeId) -> Result<()> {
+        if self.get(root).is_none() {
+            return Err(OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_NOT_FOUND",
+                format!("node {} does not exist", root.index()),
+            ));
+        }
+
+        let children = self.children(root).to_vec();
+        let mut previous_text: Option<NodeId> = None;
+        for child in children {
+            let is_text = self.get(child).is_some_and(|node| node.kind.is_text());
+            if is_text {
+                let value = self.get(child).and_then(|node| node.kind.as_text()).unwrap_or("");
+                if value.is_empty() {
+                    self.remove_child(root, child)?;
+                    continue;
+                }
+                if let Some(previous) = previous_text {
+                    let value = value.to_owned();
+                    if let Some(text) = self.get_mut(previous).and_then(|node| node.kind.as_text_mut()) {
+                        text.push_str(&value);
+                    }
+                    self.remove_child(root, child)?;
+                } else {
+                    previous_text = Some(child);
+                }
+            } else {
+                previous_text = None;
+                self.normalize(child)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Returns the parent [`NodeId`] of `id`, if any.
     #[must_use]
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
