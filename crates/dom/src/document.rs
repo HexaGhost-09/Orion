@@ -512,7 +512,7 @@ impl Document {
     /// `.class`, `tag.class`, `tag#id`, or space-separated descendant combinators).
     #[must_use]
     pub fn query_selector_all(&self, selector: &str) -> Vec<NodeId> {
-        let parts: Vec<&str> = selector.split_ascii_whitespace().collect();
+        let parts = split_selector_chain(selector);
         if parts.is_empty() {
             return Vec::new();
         }
@@ -554,6 +554,39 @@ impl Document {
     }
 }
 
+fn split_selector_chain(selector: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = None;
+    let mut bracket_depth = 0usize;
+    let mut quote = None;
+    for (index, ch) in selector.char_indices() {
+        match ch {
+            '\'' | '"' if bracket_depth > 0 => {
+                if quote == Some(ch) {
+                    quote = None;
+                } else if quote.is_none() {
+                    quote = Some(ch);
+                }
+            }
+            '[' if quote.is_none() => bracket_depth += 1,
+            ']' if quote.is_none() => bracket_depth = bracket_depth.saturating_sub(1),
+            ch if ch.is_ascii_whitespace() && bracket_depth == 0 && quote.is_none() => {
+                if let Some(begin) = start.take() {
+                    parts.push(&selector[begin..index]);
+                }
+            }
+            _ => {}
+        }
+        if !ch.is_ascii_whitespace() && start.is_none() {
+            start = Some(index);
+        }
+    }
+    if let Some(begin) = start {
+        parts.push(&selector[begin..]);
+    }
+    parts
+}
+
 fn matches_compound_selector(el: &ElementData, selector: &str) -> bool {
     if selector.is_empty() {
         return false;
@@ -563,34 +596,99 @@ fn matches_compound_selector(el: &ElementData, selector: &str) -> bool {
     }
 
     let mut rest = selector;
-    if !rest.starts_with('#') && !rest.starts_with('.') {
-        let end = rest.find(['#', '.']).unwrap_or(rest.len());
-        let tag = &rest[..end];
-        if !el.tag_name.eq_ignore_ascii_case(tag) {
+    if !rest.starts_with(['#', '.', '[', '*']) {
+        let end = rest.find(['#', '.', '[']).unwrap_or(rest.len());
+        if !el.tag_name.eq_ignore_ascii_case(&rest[..end]) {
             return false;
         }
         rest = &rest[end..];
+    } else if let Some(after_universal) = rest.strip_prefix('*') {
+        rest = after_universal;
     }
 
     while !rest.is_empty() {
         if let Some(after_hash) = rest.strip_prefix('#') {
-            let end = after_hash.find(['#', '.']).unwrap_or(after_hash.len());
+            let end = after_hash.find(['#', '.', '[']).unwrap_or(after_hash.len());
             let id = &after_hash[..end];
             if id.is_empty() || el.id() != Some(id) {
                 return false;
             }
             rest = &after_hash[end..];
         } else if let Some(after_dot) = rest.strip_prefix('.') {
-            let end = after_dot.find(['#', '.']).unwrap_or(after_dot.len());
+            let end = after_dot.find(['#', '.', '[']).unwrap_or(after_dot.len());
             let class = &after_dot[..end];
             if class.is_empty() || !el.has_class(class) {
                 return false;
             }
             rest = &after_dot[end..];
+        } else if let Some(after_open) = rest.strip_prefix('[') {
+            let Some(end) = after_open.find(']') else {
+                return false;
+            };
+            if !matches_attribute_selector(el, &after_open[..end]) {
+                return false;
+            }
+            rest = &after_open[end + 1..];
         } else {
             return false;
         }
     }
 
     true
+}
+
+fn matches_attribute_selector(el: &ElementData, selector: &str) -> bool {
+    let selector = selector.trim();
+    if selector.is_empty() {
+        return false;
+    }
+
+    let operators = ["~=", "|=", "^=", "$=", "*=", "="];
+    let Some((index, operator)) = operators
+        .iter()
+        .filter_map(|operator| selector.find(operator).map(|index| (index, *operator)))
+        .min_by_key(|(index, _)| *index)
+    else {
+        return el.has_attribute(selector);
+    };
+
+    let name = selector[..index].trim();
+    let expression = selector[index + operator.len()..].trim();
+    if name.is_empty() || expression.is_empty() {
+        return false;
+    }
+
+    let (raw_value, case_insensitive) = if let Some(value) = expression.strip_suffix(" i") {
+        (value.trim(), true)
+    } else if let Some(value) = expression.strip_suffix(" s") {
+        (value.trim(), false)
+    } else {
+        (expression, false)
+    };
+    let value = if raw_value.len() >= 2
+        && ((raw_value.starts_with('"') && raw_value.ends_with('"'))
+            || (raw_value.starts_with('\'') && raw_value.ends_with('\'')))
+    {
+        &raw_value[1..raw_value.len() - 1]
+    } else {
+        raw_value
+    };
+    let Some(actual) = el.get_attribute(name) else {
+        return false;
+    };
+    let (actual, value) = if case_insensitive {
+        (actual.to_ascii_lowercase(), value.to_ascii_lowercase())
+    } else {
+        (actual.to_owned(), value.to_owned())
+    };
+
+    match operator {
+        "=" => actual == value,
+        "~=" => actual.split_ascii_whitespace().any(|token| token == value),
+        "|=" => actual == value || actual.strip_prefix(&value).is_some_and(|rest| rest.starts_with('-')),
+        "^=" => !value.is_empty() && actual.starts_with(&value),
+        "$=" => !value.is_empty() && actual.ends_with(&value),
+        "*=" => !value.is_empty() && actual.contains(&value),
+        _ => false,
+    }
 }

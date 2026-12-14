@@ -362,3 +362,42 @@ fn failed_mutations_leave_the_original_tree_unchanged() {
     assert_eq!(doc.children(child), &[descendant]);
     assert_eq!(doc.parent(parent), Some(root));
 }
+
+
+#[test]
+fn attribute_selectors_support_presence_and_value_operators() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let element = doc.create_element_with_attributes(
+        "input",
+        vec![
+            Attribute::new("type", "text"),
+            Attribute::new("data-tags", "alpha beta gamma"),
+            Attribute::new("lang", "en-US"),
+            Attribute::new("title", "Orion Browser"),
+        ],
+    );
+    doc.append_child(root, element).unwrap();
+
+    assert_eq!(doc.query_selector("input[type]"), Some(element));
+    assert_eq!(doc.query_selector("[type=text]"), Some(element));
+    assert_eq!(doc.query_selector("[data-tags~=beta]"), Some(element));
+    assert_eq!(doc.query_selector("[lang|=en]"), Some(element));
+    assert_eq!(doc.query_selector("[title^=Orion]"), Some(element));
+    assert_eq!(doc.query_selector("[title$=Browser]"), Some(element));
+    assert_eq!(doc.query_selector("[title*=ion Bro]"), Some(element));
+    assert_eq!(doc.query_selector("[type=TEXT i]"), Some(element));
+    assert_eq!(doc.query_selector("[missing]"), None);
+}
+
+#[test]
+fn attribute_selector_values_can_contain_spaces() {
+    let mut doc = Document::new();
+    let element = doc.create_element_with_attributes(
+        "div",
+        vec![Attribute::new("aria-label", "main content")],
+    );
+    doc.append_child(doc.root(), element).unwrap();
+
+    assert_eq!(doc.query_selector("[aria-label='main content']"), Some(element));
+}
