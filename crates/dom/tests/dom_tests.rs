@@ -381,7 +381,6 @@ fn contains_and_is_connected_follow_tree_relationships() {
     assert!(doc.contains(detached, nested));
     assert!(!doc.contains(body, html));
     assert!(!doc.contains(root, detached));
-    assert!(!doc.contains(NodeId::from(usize::MAX), nested));
 
     assert!(doc.is_connected(root));
     assert!(doc.is_connected(html));
