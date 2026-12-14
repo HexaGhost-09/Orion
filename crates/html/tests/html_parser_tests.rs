@@ -185,7 +185,7 @@ fn handles_empty_and_edge_case_inputs() {
 
 #[test]
 fn inserts_implicit_table_sections_and_rows() {
-    let doc = parse_fragment("<table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table>");
+    let doc = parse_fragment("<main><table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table></main>");
 
     let table = doc.query_selector("table").unwrap();
     let tbody = doc.query_selector("table > tbody").unwrap();
@@ -200,7 +200,7 @@ fn inserts_implicit_table_sections_and_rows() {
 
 #[test]
 fn closes_previous_table_row_before_starting_the_next() {
-    let doc = parse_fragment("<table><tbody><tr><td>First<tr><td>Second</tbody></table>");
+    let doc = parse_fragment("<main><table><tbody><tr><td>First<tr><td>Second</tbody></table></main>");
     let rows = doc.query_selector_all("tbody > tr");
 
     assert_eq!(rows.len(), 2);
@@ -210,7 +210,7 @@ fn closes_previous_table_row_before_starting_the_next() {
 
 #[test]
 fn closes_previous_option_when_a_new_option_starts() {
-    let doc = parse_fragment("<select><option>One<option>Two</select>");
+    let doc = parse_fragment("<main><select><option>One<option>Two</select></main>");
     let options = doc.query_selector_all("select > option");
 
     assert_eq!(options.len(), 2);
@@ -221,7 +221,7 @@ fn closes_previous_option_when_a_new_option_starts() {
 #[test]
 fn closes_option_and_previous_group_when_optgroup_starts() {
     let doc = parse_fragment(
-        "<select><optgroup label='A'><option>One<optgroup label='B'><option>Two</select>",
+        "<main><select><optgroup label='A'><option>One<optgroup label='B'><option>Two</select></main>",
     );
     let groups = doc.query_selector_all("select > optgroup");
 
