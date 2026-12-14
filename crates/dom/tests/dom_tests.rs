@@ -363,7 +363,6 @@ fn failed_mutations_leave_the_original_tree_unchanged() {
     assert_eq!(doc.parent(parent), Some(root));
 }
 
-
 #[test]
 fn attribute_selectors_support_presence_and_value_operators() {
     let mut doc = Document::new();
@@ -385,7 +384,7 @@ fn attribute_selectors_support_presence_and_value_operators() {
     assert_eq!(doc.query_selector("[lang|=en]"), Some(element));
     assert_eq!(doc.query_selector("[title^=Orion]"), Some(element));
     assert_eq!(doc.query_selector("[title$=Browser]"), Some(element));
-    assert_eq!(doc.query_selector("[title*=ion Bro]"), Some(element));
+    assert_eq!(doc.query_selector("[title*='ion Bro']"), Some(element));
     assert_eq!(doc.query_selector("[type=TEXT i]"), Some(element));
     assert_eq!(doc.query_selector("[missing]"), None);
 }

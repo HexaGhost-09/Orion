@@ -5,8 +5,8 @@
 //! ## Implemented Behaviors
 //! - State-machine tokenization (`Data`, `Rcdata`, `Rawtext`, `ScriptData`,
 //!   tag/attribute states, comments, bogus comments, and `DOCTYPE`).
-//! - Named and numeric character reference decoding (`&amp;`, `&lt;`, `&quot;`,
-//!   `&#123;`, `&#x1F600;`, Windows-1252 C1 mapping, and `U+FFFD` replacement).
+//! - Complete WHATWG named character reference table (including multi-code-point
+//!   values and legacy no-semicolon forms), plus numeric references and Windows-1252 mapping.
 //! - Deduplicated attribute parsing (double-quoted, single-quoted, unquoted,
 //!   and boolean attributes).
 //! - Tree construction with document/body insertion modes, void elements,
@@ -19,7 +19,6 @@
 //!   (table row/cell and select option recovery are currently partial).
 //! - Foreign content namespaces (SVG and MathML).
 //! - Incremental streaming across chunked network buffers and `document.write()`.
-//! - Full 2,000+ entry WHATWG named-entity table (currently covers common entities).
 
 pub mod entities;
 pub mod tokenizer;
