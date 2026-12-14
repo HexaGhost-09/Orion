@@ -526,20 +526,26 @@ impl TreeBuilder {
                                 self.merge_missing_attributes(body_id, attributes);
                             }
                         } else if name == "option" {
-                            if self.current_tag_name() == Some("option") {
+                            if self.has_open_element("option") {
                                 self.close_element_by_name("option");
                             }
                             self.insert_element_and_push("option", attributes);
                         } else if name == "optgroup" {
-                            if self.current_tag_name() == Some("option") {
+                            if self.has_open_element("option") {
                                 self.close_element_by_name("option");
                             }
-                            if self.current_tag_name() == Some("optgroup") {
+                            if self.has_open_element("optgroup") {
                                 self.close_element_by_name("optgroup");
                             }
                             self.insert_element_and_push("optgroup", attributes);
                         } else if name == "tr" {
-                            if self.current_tag_name() == Some("tr") {
+                            if self.has_open_element("td") {
+                                self.close_element_by_name("td");
+                            }
+                            if self.has_open_element("th") {
+                                self.close_element_by_name("th");
+                            }
+                            if self.has_open_element("tr") {
                                 self.close_element_by_name("tr");
                             }
                             if self.current_tag_name() == Some("table") {
@@ -547,6 +553,12 @@ impl TreeBuilder {
                             }
                             self.insert_element_and_push("tr", attributes);
                         } else if matches!(name.as_str(), "td" | "th") {
+                            if self.has_open_element("td") {
+                                self.close_element_by_name("td");
+                            }
+                            if self.has_open_element("th") {
+                                self.close_element_by_name("th");
+                            }
                             match self.current_tag_name() {
                                 Some("table") => {
                                     self.insert_element_and_push("tbody", Vec::new());
