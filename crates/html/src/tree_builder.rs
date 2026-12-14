@@ -562,11 +562,7 @@ impl TreeBuilder {
                                 self.open_elements.pop();
                             }
                             if name == "li" && self.has_open_element("li") {
-                                if let Some(current) = self.current_tag_name() {
-                                    if current == "li" {
-                                        self.open_elements.pop();
-                                    }
-                                }
+                                self.close_element_by_name("li");
                             }
                             if self_closing {
                                 self.errors.push(ParseError::new(
