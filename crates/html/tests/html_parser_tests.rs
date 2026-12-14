@@ -185,7 +185,9 @@ fn handles_empty_and_edge_case_inputs() {
 
 #[test]
 fn inserts_implicit_table_sections_and_rows() {
-    let doc = parse_fragment("<main><table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table></main>");
+    let doc = parse_fragment(
+        "<main><table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table></main>",
+    );
 
     let table = doc.query_selector("table").unwrap();
     let tbody = doc.query_selector("table tbody").unwrap();
@@ -200,7 +202,8 @@ fn inserts_implicit_table_sections_and_rows() {
 
 #[test]
 fn closes_previous_table_row_before_starting_the_next() {
-    let doc = parse_fragment("<main><table><tbody><tr><td>First<tr><td>Second</tbody></table></main>");
+    let doc =
+        parse_fragment("<main><table><tbody><tr><td>First<tr><td>Second</tbody></table></main>");
     let rows = doc.query_selector_all("tbody tr");
 
     assert_eq!(rows.len(), 2);
