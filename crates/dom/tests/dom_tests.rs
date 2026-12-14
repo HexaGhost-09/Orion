@@ -200,3 +200,97 @@ fn propagation_path_and_event_registry_behave_correctly() {
     assert!(cancelable_ev.immediate_propagation_stopped);
     assert_eq!(EventPhase::Capturing as u8, 1);
 }
+
+#[test]
+fn prepend_and_replace_child_preserve_tree_invariants() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let parent = doc.create_element("div");
+    let first = doc.create_element("first");
+    let second = doc.create_element("second");
+    let replacement = doc.create_element("replacement");
+
+    doc.append_child(root, parent).unwrap();
+    doc.append_child(parent, second).unwrap();
+    doc.prepend_child(parent, first).unwrap();
+    assert_eq!(doc.children(parent), &[first, second]);
+
+    assert_eq!(doc.replace_child(parent, replacement, first).unwrap(), first);
+    assert_eq!(doc.children(parent), &[replacement, second]);
+    assert_eq!(doc.parent(first), None);
+    assert_eq!(doc.parent(replacement), Some(parent));
+}
+
+#[test]
+fn deep_clone_is_detached_and_preserves_subtree_data() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let section = doc.create_element_with_attributes(
+        "section",
+        vec![Attribute::new("id", "source")],
+    );
+    let paragraph = doc.create_element("p");
+    let text = doc.create_text("Orion DOM");
+    doc.append_child(root, section).unwrap();
+    doc.append_child(section, paragraph).unwrap();
+    doc.append_child(paragraph, text).unwrap();
+
+    let shallow = doc.clone_node(section, false).unwrap();
+    let deep = doc.clone_node(section, true).unwrap();
+
+    assert_eq!(doc.parent(shallow), None);
+    assert!(doc.children(shallow).is_empty());
+    assert_eq!(doc.parent(deep), None);
+    assert_eq!(doc.text_content(deep), "Orion DOM");
+    assert_eq!(
+        doc.get(deep).unwrap().as_element().unwrap().get_attribute("id"),
+        Some("source")
+    );
+    assert_ne!(doc.first_child(deep), Some(paragraph));
+}
+
+#[test]
+fn normalize_merges_adjacent_text_and_removes_empty_nodes_recursively() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let div = doc.create_element("div");
+    let a = doc.create_text("Hello");
+    let empty = doc.create_text("");
+    let b = doc.create_text(", ");
+    let span = doc.create_element("span");
+    let c = doc.create_text("Orion");
+    let d = doc.create_text("!");
+
+    doc.append_child(root, div).unwrap();
+    doc.append_child(div, a).unwrap();
+    doc.append_child(div, empty).unwrap();
+    doc.append_child(div, b).unwrap();
+    doc.append_child(div, span).unwrap();
+    doc.append_child(span, c).unwrap();
+    doc.append_child(span, d).unwrap();
+
+    doc.normalize(div).unwrap();
+
+    assert_eq!(doc.children(div), &[a, span]);
+    assert_eq!(doc.text_content(div), "Hello, Orion!");
+    assert_eq!(doc.children(span), &[c]);
+    assert_eq!(doc.get(c).unwrap().kind.as_text(), Some("Orion!"));
+    assert_eq!(doc.parent(empty), None);
+    assert_eq!(doc.parent(b), None);
+    assert_eq!(doc.parent(d), None);
+}
+
+#[test]
+fn replace_child_rejects_invalid_reference_without_mutating_tree() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let parent = doc.create_element("div");
+    let child = doc.create_element("span");
+    let detached = doc.create_element("p");
+    doc.append_child(root, parent).unwrap();
+    doc.append_child(parent, child).unwrap();
+
+    assert!(doc.replace_child(parent, detached, doc.root()).is_err());
+    assert_eq!(doc.children(parent), &[child]);
+    assert_eq!(doc.parent(detached), None);
+}
