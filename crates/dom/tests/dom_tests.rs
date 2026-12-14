@@ -392,11 +392,12 @@ fn attribute_selectors_support_presence_and_value_operators() {
 #[test]
 fn attribute_selector_values_can_contain_spaces() {
     let mut doc = Document::new();
-    let element = doc.create_element_with_attributes(
-        "div",
-        vec![Attribute::new("aria-label", "main content")],
-    );
+    let element = doc
+        .create_element_with_attributes("div", vec![Attribute::new("aria-label", "main content")]);
     doc.append_child(doc.root(), element).unwrap();
 
-    assert_eq!(doc.query_selector("[aria-label='main content']"), Some(element));
+    assert_eq!(
+        doc.query_selector("[aria-label='main content']"),
+        Some(element)
+    );
 }
