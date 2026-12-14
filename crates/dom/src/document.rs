@@ -185,10 +185,6 @@ impl Document {
         reference_child: NodeId,
     ) -> Result<()> {
         self.validate_parent_child(parent, new_child)?;
-        if new_child == reference_child {
-            return Ok(());
-        }
-
         let ref_pos = self.nodes[parent.0]
             .children
             .iter()
