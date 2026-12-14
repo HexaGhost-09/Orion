@@ -40,8 +40,10 @@ fn decode_named_reference(input: &str, in_attribute: bool) -> Option<(String, us
     for end in (1..=max).rev() {
         if !input.is_char_boundary(end) { continue; }
         let candidate = &input[..end];
-        if let Some(value) = lookup_named_entity(candidate) {
-            return Some((value.to_owned(), end));
+        if let Some(name) = candidate.strip_suffix(';') {
+            if let Some(value) = lookup_named_entity(name) {
+                return Some((value.to_owned(), end));
+            }
         }
     }
     // Legacy names without a semicolon are accepted only outside the
