@@ -7,6 +7,7 @@
 pub mod document;
 pub mod event;
 pub mod node;
+pub mod serialize;
 pub mod traversal;
 
 pub use document::Document;
@@ -15,4 +16,5 @@ pub use event::{
     ListenerId,
 };
 pub use node::{Attribute, DocumentTypeData, ElementData, Node, NodeId, NodeKind};
+pub use serialize::{serialize, serialize_document};
 pub use traversal::{AncestorsIter, DescendantsIter};
