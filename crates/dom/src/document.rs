@@ -276,11 +276,13 @@ impl Document {
             .children
             .iter()
             .position(|&child| child == old_child)
-            .ok_or_else(|| OrionError::new(
-                ErrorKind::Internal,
-                "ORION_DOM_NOT_FOUND",
-                "old_child is not a child of parent",
-            ))?;
+            .ok_or_else(|| {
+                OrionError::new(
+                    ErrorKind::Internal,
+                    "ORION_DOM_NOT_FOUND",
+                    "old_child is not a child of parent",
+                )
+            })?;
 
         if new_child == old_child {
             return Ok(old_child);
@@ -300,13 +302,19 @@ impl Document {
 
     /// Creates a detached copy of `node`; descendants are copied when `deep` is true.
     pub fn clone_node(&mut self, node: NodeId, deep: bool) -> Result<NodeId> {
-        let source = self.get(node).ok_or_else(|| OrionError::new(
-            ErrorKind::Internal,
-            "ORION_DOM_NOT_FOUND",
-            format!("node {} does not exist", node.index()),
-        ))?;
+        let source = self.get(node).ok_or_else(|| {
+            OrionError::new(
+                ErrorKind::Internal,
+                "ORION_DOM_NOT_FOUND",
+                format!("node {} does not exist", node.index()),
+            )
+        })?;
         let kind = source.kind.clone();
-        let children = if deep { source.children.clone() } else { Vec::new() };
+        let children = if deep {
+            source.children.clone()
+        } else {
+            Vec::new()
+        };
         let clone = self.alloc_node(kind);
 
         for child in children {
@@ -333,14 +341,20 @@ impl Document {
         for child in children {
             let is_text = self.get(child).is_some_and(|node| node.kind.is_text());
             if is_text {
-                let value = self.get(child).and_then(|node| node.kind.as_text()).unwrap_or("");
+                let value = self
+                    .get(child)
+                    .and_then(|node| node.kind.as_text())
+                    .unwrap_or("");
                 if value.is_empty() {
                     self.remove_child(root, child)?;
                     continue;
                 }
                 if let Some(previous) = previous_text {
                     let value = value.to_owned();
-                    if let Some(text) = self.get_mut(previous).and_then(|node| node.kind.as_text_mut()) {
+                    if let Some(text) = self
+                        .get_mut(previous)
+                        .and_then(|node| node.kind.as_text_mut())
+                    {
                         text.push_str(&value);
                     }
                     self.remove_child(root, child)?;
