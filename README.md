@@ -75,6 +75,7 @@ The charts below summarize the current repository state and roadmap. They are co
 
 **Implemented:**
 - DOM tree with `Document`, `DocumentType`, `Element`, `Text`, `Comment`, deduplicated `Attribute` lists, parent/child/sibling links, `insert_before`/`remove_child`/`remove_node`, cycle checks, `descendants`/`ancestors` iterators, `text_content`, and basic queries (`get_element_by_id`, `get_elements_by_tag_name`, `get_elements_by_class_name`, `query_selector`).
+- HTML serialization through `serialize()` and `serialize_document()`, including text/attribute escaping, comments, doctypes, and void-element handling.
 - HTML state-machine tokenizer (`Data`, `Rcdata`, `Rawtext`, `ScriptData`, tag/attribute states, comments, bogus comments, and `DOCTYPE`).
 - HTML character reference decoding (common named entities, decimal/hex numeric references, Windows-1252 C1 mapping, `U+FFFD` replacement, and attribute `=` boundary rules).
 - Tree construction with `Initial`/`BeforeHtml`/`BeforeHead`/`InHead`/`Text`/`AfterHead`/`InBody`/`AfterBody`/`AfterAfterBody` modes, void elements, text coalescing, and basic malformed-markup recovery (implicit `html`/`head`/`body`/`p`, stray end tags, unclosed tags at EOF).
