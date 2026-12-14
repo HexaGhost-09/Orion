@@ -525,6 +525,19 @@ impl TreeBuilder {
                             if let Some(body_id) = self.body_element {
                                 self.merge_missing_attributes(body_id, attributes);
                             }
+                        } else if name == "option" {
+                            if self.current_tag_name() == Some("option") {
+                                self.close_element_by_name("option");
+                            }
+                            self.insert_element_and_push("option", attributes);
+                        } else if name == "optgroup" {
+                            if self.current_tag_name() == Some("option") {
+                                self.close_element_by_name("option");
+                            }
+                            if self.current_tag_name() == Some("optgroup") {
+                                self.close_element_by_name("optgroup");
+                            }
+                            self.insert_element_and_push("optgroup", attributes);
                         } else if name == "tr" {
                             if self.current_tag_name() == Some("tr") {
                                 self.close_element_by_name("tr");
