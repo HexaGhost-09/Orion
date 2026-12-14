@@ -3,15 +3,34 @@
 /// Decodes a character reference starting immediately after '&'.
 /// Returns the decoded value and number of bytes consumed after the ampersand.
 pub fn decode_character_reference(after_amp: &str, in_attribute: bool) -> Option<(String, usize)> {
-    if after_amp.is_empty() { return None; }
-    if let Some(after_hash) = after_amp.strip_prefix('#') { return decode_numeric_reference(after_hash); }
+    if after_amp.is_empty() {
+        return None;
+    }
+    if let Some(after_hash) = after_amp.strip_prefix('#') {
+        return decode_numeric_reference(after_hash);
+    }
     decode_named_reference(after_amp, in_attribute)
 }
 
 fn decode_numeric_reference(after_hash: &str) -> Option<(String, usize)> {
-    let (radix, digits, prefix) = if let Some(rest) = after_hash.strip_prefix(['x', 'X']) { (16, rest, 2) } else { (10, after_hash, 1) };
-    let end = digits.bytes().position(|b| if radix == 16 { !b.is_ascii_hexdigit() } else { !b.is_ascii_digit() }).unwrap_or(digits.len());
-    if end == 0 { return None; }
+    let (radix, digits, prefix) = if let Some(rest) = after_hash.strip_prefix(['x', 'X']) {
+        (16, rest, 2)
+    } else {
+        (10, after_hash, 1)
+    };
+    let end = digits
+        .bytes()
+        .position(|b| {
+            if radix == 16 {
+                !b.is_ascii_hexdigit()
+            } else {
+                !b.is_ascii_digit()
+            }
+        })
+        .unwrap_or(digits.len());
+    if end == 0 {
+        return None;
+    }
     let semicolon = digits[end..].starts_with(';');
     let consumed = prefix + end + usize::from(semicolon);
     let cp = u32::from_str_radix(&digits[..end], radix).unwrap_or(u32::MAX);
@@ -21,36 +40,83 @@ fn decode_numeric_reference(after_hash: &str) -> Option<(String, usize)> {
 const fn map_numeric_code_point(cp: u32) -> char {
     match cp {
         0x00 | 0xD800..=0xDFFF | 0x11_0000..=u32::MAX => '\u{FFFD}',
-        0x80 => '\u{20AC}', 0x82 => '\u{201A}', 0x83 => '\u{0192}', 0x84 => '\u{201E}',
-        0x85 => '\u{2026}', 0x86 => '\u{2020}', 0x87 => '\u{2021}', 0x88 => '\u{02C6}',
-        0x89 => '\u{2030}', 0x8A => '\u{0160}', 0x8B => '\u{2039}', 0x8C => '\u{0152}',
-        0x8E => '\u{017D}', 0x91 => '\u{2018}', 0x92 => '\u{2019}', 0x93 => '\u{201C}',
-        0x94 => '\u{201D}', 0x95 => '\u{2022}', 0x96 => '\u{2013}', 0x97 => '\u{2014}',
-        0x98 => '\u{02DC}', 0x99 => '\u{2122}', 0x9A => '\u{0161}', 0x9B => '\u{203A}',
-        0x9C => '\u{0153}', 0x9E => '\u{017E}', 0x9F => '\u{0178}',
-        _ => match char::from_u32(cp) { Some(ch) => ch, None => '\u{FFFD}' },
+        0x80 => '\u{20AC}',
+        0x82 => '\u{201A}',
+        0x83 => '\u{0192}',
+        0x84 => '\u{201E}',
+        0x85 => '\u{2026}',
+        0x86 => '\u{2020}',
+        0x87 => '\u{2021}',
+        0x88 => '\u{02C6}',
+        0x89 => '\u{2030}',
+        0x8A => '\u{0160}',
+        0x8B => '\u{2039}',
+        0x8C => '\u{0152}',
+        0x8E => '\u{017D}',
+        0x91 => '\u{2018}',
+        0x92 => '\u{2019}',
+        0x93 => '\u{201C}',
+        0x94 => '\u{201D}',
+        0x95 => '\u{2022}',
+        0x96 => '\u{2013}',
+        0x97 => '\u{2014}',
+        0x98 => '\u{02DC}',
+        0x99 => '\u{2122}',
+        0x9A => '\u{0161}',
+        0x9B => '\u{203A}',
+        0x9C => '\u{0153}',
+        0x9E => '\u{017E}',
+        0x9F => '\u{0178}',
+        _ => match char::from_u32(cp) {
+            Some(ch) => ch,
+            None => '\u{FFFD}',
+        },
     }
 }
 
 fn decode_named_reference(input: &str, in_attribute: bool) -> Option<(String, usize)> {
     for end in (1..=input.len()).rev() {
-        if !input.is_char_boundary(end) { continue; }
+        if !input.is_char_boundary(end) {
+            continue;
+        }
         if let Some(name) = input[..end].strip_suffix(';') {
-            if let Some(value) = lookup_named_entity(name) { return Some((value.to_owned(), end)); }
+            if let Some(value) = lookup_named_entity(name) {
+                return Some((value.to_owned(), end));
+            }
         }
     }
     for end in (1..=input.len()).rev() {
-        if !input.is_char_boundary(end) { continue; }
+        if !input.is_char_boundary(end) {
+            continue;
+        }
         if let Some(value) = lookup_legacy_entity(&input[..end]) {
-            if in_attribute && input.as_bytes().get(end).is_some_and(|b| *b == b'=' || b.is_ascii_alphanumeric()) { return None; }
+            if in_attribute
+                && input
+                    .as_bytes()
+                    .get(end)
+                    .is_some_and(|b| *b == b'=' || b.is_ascii_alphanumeric())
+            {
+                return None;
+            }
             return Some((value.to_owned(), end));
         }
     }
     None
 }
 
-fn lookup_named_entity(name: &str) -> Option<&'static str> { NAMED_ENTITIES.binary_search_by(|(key, _)| key.cmp(&name)).ok().map(|i| NAMED_ENTITIES[i].1) }
-fn lookup_legacy_entity(name: &str) -> Option<&'static str> { LEGACY_ENTITIES.binary_search_by(|(key, _)| key.cmp(&name)).ok().map(|i| LEGACY_ENTITIES[i].1) }
+fn lookup_named_entity(name: &str) -> Option<&'static str> {
+    NAMED_ENTITIES
+        .binary_search_by(|(key, _)| key.cmp(&name))
+        .ok()
+        .map(|i| NAMED_ENTITIES[i].1)
+}
+
+fn lookup_legacy_entity(name: &str) -> Option<&'static str> {
+    LEGACY_ENTITIES
+        .binary_search_by(|(key, _)| key.cmp(&name))
+        .ok()
+        .map(|i| LEGACY_ENTITIES[i].1)
+}
 
 static NAMED_ENTITIES: &[(&str, &str)] = &[
     ("AElig", "\u{c6}"),
@@ -2292,24 +2358,61 @@ static LEGACY_ENTITIES: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::decode_character_reference;
-    #[test] fn complete_named_table_handles_basic_and_multicodepoint_values() {
-        assert_eq!(decode_character_reference("amp;", false), Some(("&".into(), 4)));
-        assert_eq!(decode_character_reference("NotEqualTilde;", false), Some(("≂̸".into(), 14)));
-        assert_eq!(decode_character_reference("fjlig;", false), Some(("fj".into(), 6)));
-        assert_eq!(decode_character_reference("CounterClockwiseContourIntegral;", false).unwrap().0, "∳");
+
+    #[test]
+    fn complete_named_table_handles_basic_and_multicodepoint_values() {
+        assert_eq!(
+            decode_character_reference("amp;", false),
+            Some(("&".into(), 4))
+        );
+        assert_eq!(
+            decode_character_reference("NotEqualTilde;", false),
+            Some(("≂̸".into(), 14))
+        );
+        assert_eq!(
+            decode_character_reference("fjlig;", false),
+            Some(("fj".into(), 6))
+        );
+        assert_eq!(
+            decode_character_reference("CounterClockwiseContourIntegral;", false)
+                .unwrap()
+                .0,
+            "∳"
+        );
     }
-    #[test] fn legacy_names_obey_attribute_ambiguity_rule() {
-        assert_eq!(decode_character_reference("nbsp ", false), Some((" ".into(), 4)));
+
+    #[test]
+    fn legacy_names_obey_attribute_ambiguity_rule() {
+        assert_eq!(
+            decode_character_reference("nbsp ", false),
+            Some((" ".into(), 4))
+        );
         assert_eq!(decode_character_reference("copy=value", true), None);
         assert_eq!(decode_character_reference("copyx", true), None);
-        assert_eq!(decode_character_reference("copy!", true), Some(("©".into(), 4)));
+        assert_eq!(
+            decode_character_reference("copy!", true),
+            Some(("©".into(), 4))
+        );
     }
-    #[test] fn numeric_references_apply_windows_1252_and_replacement_rules() {
-        assert_eq!(decode_character_reference("#x80;", false), Some(("€".into(), 5)));
-        assert_eq!(decode_character_reference("#169;", false), Some(("©".into(), 5)));
-        assert_eq!(decode_character_reference("#0;", false), Some(("�".into(), 3)));
+
+    #[test]
+    fn numeric_references_apply_windows_1252_and_replacement_rules() {
+        assert_eq!(
+            decode_character_reference("#x80;", false),
+            Some(("€".into(), 5))
+        );
+        assert_eq!(
+            decode_character_reference("#169;", false),
+            Some(("©".into(), 5))
+        );
+        assert_eq!(
+            decode_character_reference("#0;", false),
+            Some(("�".into(), 3))
+        );
     }
-    #[test] fn incomplete_and_unknown_references_are_not_consumed() {
+
+    #[test]
+    fn incomplete_and_unknown_references_are_not_consumed() {
         assert_eq!(decode_character_reference("#x;", false), None);
         assert_eq!(decode_character_reference("unknown;", false), None);
         assert_eq!(decode_character_reference("", false), None);
