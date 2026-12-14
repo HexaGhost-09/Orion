@@ -690,7 +690,7 @@ fn matches_attribute_selector(el: &ElementData, selector: &str) -> bool {
                 || actual
                     .strip_prefix(&value)
                     .is_some_and(|rest| rest.starts_with('-'))
-        },
+        }
         "^=" => !value.is_empty() && actual.starts_with(&value),
         "$=" => !value.is_empty() && actual.ends_with(&value),
         "*=" => !value.is_empty() && actual.contains(&value),
