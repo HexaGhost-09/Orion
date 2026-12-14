@@ -525,6 +525,33 @@ impl TreeBuilder {
                             if let Some(body_id) = self.body_element {
                                 self.merge_missing_attributes(body_id, attributes);
                             }
+                        } else if name == "tr" {
+                            if self.current_tag_name() == Some("tr") {
+                                self.close_element_by_name("tr");
+                            }
+                            if self.current_tag_name() == Some("table") {
+                                self.insert_element_and_push("tbody", Vec::new());
+                            }
+                            self.insert_element_and_push("tr", attributes);
+                        } else if matches!(name.as_str(), "td" | "th") {
+                            match self.current_tag_name() {
+                                Some("table") => {
+                                    self.insert_element_and_push("tbody", Vec::new());
+                                    self.insert_element_and_push("tr", Vec::new());
+                                }
+                                Some("tbody" | "thead" | "tfoot") => {
+                                    self.insert_element_and_push("tr", Vec::new());
+                                }
+                                Some("tr") => {}
+                                _ => {}
+                            }
+                            self.insert_element_and_push(&name, attributes);
+                        } else if matches!(name.as_str(), "tbody" | "thead" | "tfoot") {
+                            if matches!(self.current_tag_name(), Some("tbody" | "thead" | "tfoot")) {
+                                let current = self.current_tag_name().unwrap_or_default().to_owned();
+                                self.close_element_by_name(&current);
+                            }
+                            self.insert_element_and_push(&name, attributes);
                         } else if is_void_element(&name) {
                             self.insert_element(&name, attributes);
                         } else if matches!(name.as_str(), "title" | "textarea") {
