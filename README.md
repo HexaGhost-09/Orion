@@ -1,5 +1,7 @@
 # Orion Engine
 
+![image](docs/assets/9971.jpeg)
+
 [![CI](https://github.com/HexaGhost-09/Orion/actions/workflows/ci.yml/badge.svg)](https://github.com/HexaGhost-09/Orion/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/language-Rust-orange?logo=rust)](https://www.rust-lang.org/)
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](https://www.mozilla.org/MPL/2.0/)
