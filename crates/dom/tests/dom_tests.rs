@@ -215,7 +215,10 @@ fn prepend_and_replace_child_preserve_tree_invariants() {
     doc.prepend_child(parent, first).unwrap();
     assert_eq!(doc.children(parent), &[first, second]);
 
-    assert_eq!(doc.replace_child(parent, replacement, first).unwrap(), first);
+    assert_eq!(
+        doc.replace_child(parent, replacement, first).unwrap(),
+        first
+    );
     assert_eq!(doc.children(parent), &[replacement, second]);
     assert_eq!(doc.parent(first), None);
     assert_eq!(doc.parent(replacement), Some(parent));
@@ -225,10 +228,8 @@ fn prepend_and_replace_child_preserve_tree_invariants() {
 fn deep_clone_is_detached_and_preserves_subtree_data() {
     let mut doc = Document::new();
     let root = doc.root();
-    let section = doc.create_element_with_attributes(
-        "section",
-        vec![Attribute::new("id", "source")],
-    );
+    let section =
+        doc.create_element_with_attributes("section", vec![Attribute::new("id", "source")]);
     let paragraph = doc.create_element("p");
     let text = doc.create_text("Orion DOM");
     doc.append_child(root, section).unwrap();
@@ -243,7 +244,11 @@ fn deep_clone_is_detached_and_preserves_subtree_data() {
     assert_eq!(doc.parent(deep), None);
     assert_eq!(doc.text_content(deep), "Orion DOM");
     assert_eq!(
-        doc.get(deep).unwrap().as_element().unwrap().get_attribute("id"),
+        doc.get(deep)
+            .unwrap()
+            .as_element()
+            .unwrap()
+            .get_attribute("id"),
         Some("source")
     );
     assert_ne!(doc.first_child(deep), Some(paragraph));
