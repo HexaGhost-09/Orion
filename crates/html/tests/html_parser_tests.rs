@@ -184,6 +184,31 @@ fn handles_empty_and_edge_case_inputs() {
 }
 
 #[test]
+fn inserts_implicit_table_sections_and_rows() {
+    let doc = parse_fragment("<table><tr><td>A</td><td>B</td></tr><tr><th>C</th></tr></table>");
+
+    let table = doc.query_selector("table").unwrap();
+    let tbody = doc.query_selector("table > tbody").unwrap();
+    let rows = doc.query_selector_all("table > tbody > tr");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(doc.query_selector_all("table td").len(), 2);
+    assert_eq!(doc.query_selector_all("table th").len(), 1);
+    assert_eq!(doc.text_content(table), "ABC");
+    assert_eq!(doc.parent(rows[0]), Some(tbody));
+    assert_eq!(doc.parent(rows[1]), Some(tbody));
+}
+
+#[test]
+fn closes_previous_table_row_before_starting_the_next() {
+    let doc = parse_fragment("<table><tbody><tr><td>First<tr><td>Second</tbody></table>");
+    let rows = doc.query_selector_all("tbody > tr");
+
+    assert_eq!(rows.len(), 2);
+    assert_eq!(doc.text_content(rows[0]), "First");
+    assert_eq!(doc.text_content(rows[1]), "Second");
+}
+
+#[test]
 fn closes_previous_list_item_even_when_it_contains_nested_elements() {
     let doc = parse_fragment("<ul><li><div>First</div><li><span>Second</span></ul>");
     let items = doc.query_selector_all("ul li");
