@@ -209,6 +209,28 @@ fn closes_previous_table_row_before_starting_the_next() {
 }
 
 #[test]
+fn closes_previous_option_when_a_new_option_starts() {
+    let doc = parse_fragment("<select><option>One<option>Two</select>");
+    let options = doc.query_selector_all("select > option");
+
+    assert_eq!(options.len(), 2);
+    assert_eq!(doc.text_content(options[0]), "One");
+    assert_eq!(doc.text_content(options[1]), "Two");
+}
+
+#[test]
+fn closes_option_and_previous_group_when_optgroup_starts() {
+    let doc = parse_fragment(
+        "<select><optgroup label='A'><option>One<optgroup label='B'><option>Two</select>",
+    );
+    let groups = doc.query_selector_all("select > optgroup");
+
+    assert_eq!(groups.len(), 2);
+    assert_eq!(doc.text_content(groups[0]), "One");
+    assert_eq!(doc.text_content(groups[1]), "Two");
+}
+
+#[test]
 fn closes_previous_list_item_even_when_it_contains_nested_elements() {
     let doc = parse_fragment("<ul><li><div>First</div><li><span>Second</span></ul>");
     let items = doc.query_selector_all("ul li");
