@@ -299,3 +299,66 @@ fn replace_child_rejects_invalid_reference_without_mutating_tree() {
     assert_eq!(doc.children(parent), &[child]);
     assert_eq!(doc.parent(detached), None);
 }
+
+#[test]
+fn insert_before_validates_reference_even_when_nodes_are_identical() {
+    let mut doc = Document::new();
+    let parent = doc.create_element("div");
+    let other_parent = doc.create_element("section");
+    let child = doc.create_element("span");
+    doc.append_child(doc.root(), parent).unwrap();
+    doc.append_child(doc.root(), other_parent).unwrap();
+    doc.append_child(parent, child).unwrap();
+
+    assert!(doc.insert_before(parent, child, child).is_ok());
+    assert!(doc.insert_before(other_parent, child, child).is_err());
+    assert_eq!(doc.children(parent), &[child]);
+    assert!(doc.children(other_parent).is_empty());
+}
+
+#[test]
+fn moving_siblings_and_cross_parent_nodes_keeps_links_consistent() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let left = doc.create_element("left");
+    let right = doc.create_element("right");
+    let a = doc.create_element("a");
+    let b = doc.create_element("b");
+    let c = doc.create_element("c");
+
+    doc.append_child(root, left).unwrap();
+    doc.append_child(root, right).unwrap();
+    doc.append_child(left, a).unwrap();
+    doc.append_child(left, b).unwrap();
+    doc.append_child(left, c).unwrap();
+
+    doc.insert_before(left, c, a).unwrap();
+    assert_eq!(doc.children(left), &[c, a, b]);
+    assert_eq!(doc.parent(c), Some(left));
+
+    doc.append_child(right, a).unwrap();
+    assert_eq!(doc.children(left), &[c, b]);
+    assert_eq!(doc.children(right), &[a]);
+    assert_eq!(doc.parent(a), Some(right));
+    assert_eq!(doc.next_sibling(c), Some(b));
+    assert_eq!(doc.prev_sibling(a), None);
+}
+
+#[test]
+fn failed_mutations_leave_the_original_tree_unchanged() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let parent = doc.create_element("div");
+    let child = doc.create_element("span");
+    let descendant = doc.create_element("em");
+    doc.append_child(root, parent).unwrap();
+    doc.append_child(parent, child).unwrap();
+    doc.append_child(child, descendant).unwrap();
+
+    assert!(doc.append_child(descendant, parent).is_err());
+    assert!(doc.insert_before(parent, descendant, root).is_err());
+    assert_eq!(doc.children(root), &[parent]);
+    assert_eq!(doc.children(parent), &[child]);
+    assert_eq!(doc.children(child), &[descendant]);
+    assert_eq!(doc.parent(parent), Some(root));
+}
