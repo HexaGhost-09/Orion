@@ -110,8 +110,20 @@ fn escape_attribute(value: &str, output: &mut String) {
 fn is_void_element(name: &str) -> bool {
     matches!(
         name,
-        "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input"
-            | "link" | "meta" | "param" | "source" | "track" | "wbr"
+        "area"
+            | "base"
+            | "br"
+            | "col"
+            | "embed"
+            | "hr"
+            | "img"
+            | "input"
+            | "link"
+            | "meta"
+            | "param"
+            | "source"
+            | "track"
+            | "wbr"
     )
 }
 
@@ -131,7 +143,11 @@ mod tests {
         document.append_child(html, body).unwrap();
         document.append_child(body, paragraph).unwrap();
         document.append_child(paragraph, text).unwrap();
-        document.get_mut(paragraph).unwrap().as_element_mut().unwrap()
+        document
+            .get_mut(paragraph)
+            .unwrap()
+            .as_element_mut()
+            .unwrap()
             .set_attribute("title", "A \"quote\" & more");
 
         assert_eq!(
