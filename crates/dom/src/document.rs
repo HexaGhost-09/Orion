@@ -419,6 +419,23 @@ impl Document {
         AncestorsIter::new(self, id)
     }
 
+    /// Returns whether `ancestor` is an inclusive ancestor of `node`.
+    ///
+    /// A node contains itself. Detached nodes can contain their own descendants.
+    #[must_use]
+    pub fn contains(&self, ancestor: NodeId, node: NodeId) -> bool {
+        if self.get(ancestor).is_none() || self.get(node).is_none() {
+            return false;
+        }
+        node == ancestor || self.ancestors(node).any(|parent| parent == ancestor)
+    }
+
+    /// Returns whether `node` is connected to this document's root.
+    #[must_use]
+    pub fn is_connected(&self, node: NodeId) -> bool {
+        self.get(node).is_some() && (node == self.root() || self.ancestors(node).any(|id| id == self.root()))
+    }
+
     /// Computes the DOM `textContent` string for `id`.
     #[must_use]
     pub fn text_content(&self, id: NodeId) -> String {

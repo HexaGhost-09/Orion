@@ -364,6 +364,37 @@ fn failed_mutations_leave_the_original_tree_unchanged() {
 }
 
 #[test]
+fn contains_and_is_connected_follow_tree_relationships() {
+    let mut doc = Document::new();
+    let root = doc.root();
+    let html = doc.create_element("html");
+    let body = doc.create_element("body");
+    let detached = doc.create_element("aside");
+    let nested = doc.create_element("span");
+
+    doc.append_child(root, html).unwrap();
+    doc.append_child(html, body).unwrap();
+    doc.append_child(detached, nested).unwrap();
+
+    assert!(doc.contains(root, root));
+    assert!(doc.contains(html, body));
+    assert!(doc.contains(detached, nested));
+    assert!(!doc.contains(body, html));
+    assert!(!doc.contains(root, detached));
+    assert!(!doc.contains(NodeId::from(usize::MAX), nested));
+
+    assert!(doc.is_connected(root));
+    assert!(doc.is_connected(html));
+    assert!(doc.is_connected(body));
+    assert!(!doc.is_connected(detached));
+    assert!(!doc.is_connected(nested));
+
+    doc.append_child(body, detached).unwrap();
+    assert!(doc.is_connected(detached));
+    assert!(doc.is_connected(nested));
+}
+
+#[test]
 fn attribute_selectors_support_presence_and_value_operators() {
     let mut doc = Document::new();
     let root = doc.root();
